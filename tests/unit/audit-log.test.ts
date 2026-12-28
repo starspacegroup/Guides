@@ -170,3 +170,34 @@ describe.skipIf(!sqliteAvailable)('audit rows', () => {
 		).rejects.toMatchObject({ status: 503 });
 	});
 });
+
+describe.skipIf(!sqliteAvailable)('audit edge cases', () => {
+	it('fills gaps and survives bad stored detail', async () => {
+		const db = createSqliteD1();
+		expect(await recordAudit(db, { actorLogin: '', action: '', summary: '' })).toBe(true);
+		await db.prepare("UPDATE admin_actions SET detail_json = '{'").run();
+		const [row] = await listAudit(db, { limit: 0 });
+		expect(row).toMatchObject({ actor: 'unknown', action: 'unknown', detail: undefined });
+		expect(toAuditEvent(row)).toMatchObject({ target: undefined });
+		expect(toAuditEvent({ ...row, targetType: 'user', detail: { a: 1 } }).target).toBe('user');
+		expect(scrubDetail({ list: [null, true, () => 1, 'x'.repeat(300)] })).toContain('…');
+		expect(await allowedBodyFields(json(null), ['a'])).toEqual({});
+		await recordAudit(db, {
+			actorId: null,
+			actorLogin: 'a',
+			action: 'x',
+			targetType: 't',
+			targetId: null,
+			summary: 's'
+		});
+		await auditAround(
+			event(db, {
+				route: { id: '/api/reset' },
+				request: new Request('https://x.test', { method: 'POST' }),
+				locals: { user: { id: 'a', login: 'adm', isAdmin: true } }
+			}),
+			async () => new Response('ok')
+		);
+		expect(await listAudit(db)).toHaveLength(3);
+	});
+});
