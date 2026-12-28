@@ -48,7 +48,6 @@
 		setTimeout(() => {
 			isLoading = false;
 			// In real implementation, this would call your auth API
-			console.log('Login attempt:', { email, password });
 		}, 1000);
 	}
 

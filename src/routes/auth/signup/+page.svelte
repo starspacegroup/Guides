@@ -20,7 +20,6 @@
 		// Simulate API call
 		setTimeout(() => {
 			isLoading = false;
-			console.log('Signup attempt:', { name, email, password });
 		}, 1000);
 	}
 	

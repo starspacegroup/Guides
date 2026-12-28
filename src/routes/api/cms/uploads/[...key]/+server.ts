@@ -12,7 +12,11 @@ export const GET: RequestHandler = async ({ platform, params }) => {
     throw error(404, 'Image not found');
   }
 
-  const headers = new Headers();
+  // An uploaded SVG can carry script. Sandboxed, it cannot run as this site when opened directly.
+  const headers = new Headers({
+    'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+    'x-content-type-options': 'nosniff'
+  });
   if (object.httpMetadata?.contentType) {
     headers.set('content-type', object.httpMetadata.contentType);
   }
