@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { requireOwner } from '$lib/server/auth-guards';
+import { authConfigSpec, ensureRecordSealed } from '$lib/server/secret-store';
 import {
 	AUTH_PROVIDERS,
 	isAuthProvider,
@@ -45,7 +46,12 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 		updatedAt,
 		updatedBy: owner.id
 	};
-	await kv.put(`auth_config:${input.provider}`, JSON.stringify(config));
+	const sealed = await ensureRecordSealed(
+		platform,
+		{ ...config },
+		authConfigSpec(input.provider)
+	);
+	await kv.put(`auth_config:${input.provider}`, JSON.stringify(sealed));
 	return json({
 		success: true,
 		key: {

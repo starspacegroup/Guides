@@ -1,3 +1,4 @@
+import { aiKeySpec, readRecordWithSecret } from '$lib/server/secret-store';
 /**
  * OpenAI Chat Service
  * Handles streaming text chat and realtime voice chat with OpenAI API
@@ -90,13 +91,18 @@ export async function getEnabledOpenAIKey(
 		const keyIds = JSON.parse(keysList);
 
 		for (const keyId of keyIds) {
-			const keyData = await platform.env.KV.get(`ai_key:${keyId}`);
-			if (keyData) {
-				const key = JSON.parse(keyData) as AIKey;
+			const found = await readRecordWithSecret<Record<string, unknown>>(
+				platform,
+				`ai_key:${keyId}`,
+				aiKeySpec(keyId)
+			);
+			if (found) {
+				const key = found.record as unknown as AIKey;
 				// Only return OpenAI keys that are enabled
 				if (
 					key.provider === 'openai' &&
 					key.enabled !== false &&
+					key.apiKey &&
 					(!model || getConfiguredChatModels(key).includes(model))
 				) {
 					return key;

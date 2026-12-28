@@ -15,6 +15,7 @@ describe('AI Keys Voice Chat Configuration', () => {
 		it('should create key with voice chat enabled', async () => {
 			const mockPlatform = {
 				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 					KV: {
 						get: vi.fn().mockResolvedValue(JSON.stringify([])),
 						put: vi.fn().mockResolvedValue(undefined)
@@ -60,6 +61,7 @@ describe('AI Keys Voice Chat Configuration', () => {
 		it('should create key with voice chat disabled by default', async () => {
 			const mockPlatform = {
 				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 					KV: {
 						get: vi.fn().mockResolvedValue(JSON.stringify([])),
 						put: vi.fn().mockResolvedValue(undefined)
@@ -111,6 +113,7 @@ describe('AI Keys Voice Chat Configuration', () => {
 
 			const mockPlatform = {
 				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 					KV: {
 						get: vi.fn().mockResolvedValue(JSON.stringify(existingKey)),
 						put: vi.fn().mockResolvedValue(undefined)
@@ -163,6 +166,7 @@ describe('AI Keys Voice Chat Configuration', () => {
 
 			const mockPlatform = {
 				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 					KV: {
 						get: vi.fn().mockResolvedValue(JSON.stringify(existingKey)),
 						put: vi.fn().mockResolvedValue(undefined)
@@ -214,6 +218,7 @@ describe('AI Keys Voice Chat Configuration', () => {
 
 			const mockPlatform = {
 				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 					KV: {
 						get: vi
 							.fn()
@@ -261,6 +266,7 @@ describe('AI Keys Voice Chat Configuration', () => {
 
 			const mockPlatform = {
 				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 					KV: {
 						get: vi
 							.fn()
@@ -298,6 +304,7 @@ describe('AI Keys Voice Chat Configuration', () => {
 
 			const mockPlatform = {
 				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 					KV: {
 						get: vi
 							.fn()

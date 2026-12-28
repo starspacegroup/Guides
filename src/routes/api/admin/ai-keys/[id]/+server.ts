@@ -1,3 +1,4 @@
+import { aiKeySpec, ensureRecordSealed, sealRecordSecret } from '$lib/server/secret-store';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -47,12 +48,12 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 		};
 
 		// Update API key if provided
-		if (data.apiKey) {
-			updatedKey.apiKey = data.apiKey;
-		}
 
-		// Store updated key
-		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(updatedKey));
+		// Store updated key: a new secret is sealed, an existing one stays sealed.
+		const stored = data.apiKey
+			? await sealRecordSecret(platform, updatedKey, aiKeySpec(id!), String(data.apiKey))
+			: await ensureRecordSealed(platform, updatedKey, aiKeySpec(id!));
+		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(stored));
 
 		// Return key without apiKey field
 		const responseKey = { ...updatedKey };
@@ -98,7 +99,8 @@ export const PATCH: RequestHandler = async ({ params, request, platform, locals 
 		};
 
 		// Store updated key
-		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(updatedKey));
+		const stored = await ensureRecordSealed(platform, updatedKey, aiKeySpec(id!));
+		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(stored));
 
 		// Return key without apiKey field
 		const responseKey = { ...updatedKey };

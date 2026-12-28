@@ -1,3 +1,4 @@
+import { aiKeySpec, sealRecordSecret } from '$lib/server/secret-store';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -76,7 +77,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 		};
 
 		// Store in KV
-		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(newKey));
+		const stored = await sealRecordSecret(platform, newKey, aiKeySpec(id), String(data.apiKey));
+		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(stored));
 
 		// Update the list of key IDs
 		const keysList = await platform.env.KV.get('ai_keys_list');

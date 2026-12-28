@@ -1,3 +1,4 @@
+import { authConfigSpec, readRecordWithSecret } from '$lib/server/secret-store';
 import type { OAuthProvider } from './oauth-state';
 
 export const AUTH_PROVIDERS = ['github', 'discord'] as const satisfies readonly OAuthProvider[];
@@ -70,19 +71,6 @@ export async function readAuthProviderSummary(
 	};
 }
 
-async function readAuthProviderCredentials(
-	kv: App.Platform['env']['KV'],
-	provider: OAuthProvider
-): Promise<{ clientId: string | undefined; clientSecret: string | undefined }> {
-	const stored = await kv.get(`auth_config:${provider}`);
-	if (!stored) return { clientId: undefined, clientSecret: undefined };
-	const config = parseConfigRecord(stored);
-	return {
-		clientId: typeof config.clientId === 'string' ? config.clientId : undefined,
-		clientSecret: typeof config.clientSecret === 'string' ? config.clientSecret : undefined
-	};
-}
-
 export async function readAuthProviderConfig(
 	kv: App.Platform['env']['KV'],
 	provider: OAuthProvider
@@ -106,9 +94,14 @@ export async function getAuthProviderCredentials(
 					clientSecret: platform?.env.DISCORD_CLIENT_SECRET
 				};
 	if ((!credentials.clientId || !credentials.clientSecret) && platform?.env.KV) {
-		const stored = await readAuthProviderCredentials(platform.env.KV, provider);
-		credentials.clientId ||= stored.clientId;
-		credentials.clientSecret ||= stored.clientSecret;
+		const stored = await readRecordWithSecret<Record<string, unknown>>(
+			platform,
+			`auth_config:${provider}`,
+			authConfigSpec(provider)
+		);
+		const { clientId, clientSecret } = stored?.record ?? {};
+		credentials.clientId ||= typeof clientId === 'string' ? clientId : undefined;
+		credentials.clientSecret ||= typeof clientSecret === 'string' ? clientSecret : undefined;
 	}
 	return credentials;
 }

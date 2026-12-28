@@ -54,7 +54,7 @@ describe('AI Keys API', () => {
 			const { GET } = await import('../../src/routes/api/admin/ai-keys/+server');
 
 			const response = await GET({
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -74,7 +74,7 @@ describe('AI Keys API', () => {
 			const { GET } = await import('../../src/routes/api/admin/ai-keys/+server');
 
 			const response = await GET({
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -96,7 +96,7 @@ describe('AI Keys API', () => {
 			const { GET } = await import('../../src/routes/api/admin/ai-keys/+server');
 
 			const response = await GET({
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -124,7 +124,7 @@ describe('AI Keys API', () => {
 			await expect(
 				POST({
 					request: { json: vi.fn().mockResolvedValue({ name: 'Test' }) },
-					platform: { env: { KV: {} } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: {} } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any)
 			).rejects.toThrow();
@@ -149,7 +149,11 @@ describe('AI Keys API', () => {
 				put: mockPut
 			};
 
-			vi.stubGlobal('crypto', { randomUUID: () => 'new-key-id' });
+			vi.stubGlobal('crypto', {
+				randomUUID: () => 'new-key-id',
+				subtle: crypto.subtle,
+				getRandomValues: crypto.getRandomValues.bind(crypto)
+			});
 
 			const { POST } = await import('../../src/routes/api/admin/ai-keys/+server');
 
@@ -163,7 +167,7 @@ describe('AI Keys API', () => {
 						enabled: true
 					})
 				},
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -181,7 +185,11 @@ describe('AI Keys API', () => {
 				put: mockPut
 			};
 
-			vi.stubGlobal('crypto', { randomUUID: () => 'new-key-id' });
+			vi.stubGlobal('crypto', {
+				randomUUID: () => 'new-key-id',
+				subtle: crypto.subtle,
+				getRandomValues: crypto.getRandomValues.bind(crypto)
+			});
 
 			const { POST } = await import('../../src/routes/api/admin/ai-keys/+server');
 
@@ -192,7 +200,7 @@ describe('AI Keys API', () => {
 						apiKey: 'key123'
 					})
 				},
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -222,7 +230,7 @@ describe('AI Keys API', () => {
 				PUT({
 					params: { id: 'key1' },
 					request: { json: vi.fn().mockResolvedValue({}) },
-					platform: { env: { KV: {} } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: {} } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any)
 			).rejects.toThrow();
@@ -252,7 +260,7 @@ describe('AI Keys API', () => {
 				PUT({
 					params: { id: 'nonexistent' },
 					request: { json: vi.fn().mockResolvedValue({ name: 'Test' }) },
-					platform: { env: { KV: mockKV } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any)
 			).rejects.toThrow();
@@ -282,7 +290,7 @@ describe('AI Keys API', () => {
 						model: 'gpt-4o'
 					})
 				},
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -315,13 +323,14 @@ describe('AI Keys API', () => {
 						apiKey: 'new-secret'
 					})
 				},
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
 			// Verify the stored key has the new apiKey
 			const storedData = JSON.parse(mockPut.mock.calls[0][1]);
-			expect(storedData.apiKey).toBe('new-secret');
+			expect(storedData.apiKey).toMatch(/^v1\./);
+			expect(storedData.apiKeyLast4).toBeNull();
 		});
 	});
 
@@ -363,7 +372,7 @@ describe('AI Keys API', () => {
 
 			const response = await DELETE({
 				params: { id: 'key1' },
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -387,7 +396,7 @@ describe('AI Keys API', () => {
 
 			const response = await DELETE({
 				params: { id: 'key1' },
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -434,7 +443,7 @@ describe('AI Keys API', () => {
 				PATCH({
 					params: { id: 'nonexistent' },
 					request: { json: vi.fn().mockResolvedValue({ enabled: true }) },
-					platform: { env: { KV: mockKV } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any)
 			).rejects.toThrow();
@@ -458,7 +467,7 @@ describe('AI Keys API', () => {
 			const response = await PATCH({
 				params: { id: 'key1' },
 				request: { json: vi.fn().mockResolvedValue({ enabled: false }) },
-				platform: { env: { KV: mockKV } },
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 				locals: { user: { id: '1', isOwner: true } }
 			} as any);
 
@@ -479,7 +488,7 @@ describe('AI Keys API', () => {
 
 			try {
 				await GET({
-					platform: { env: { KV: mockKV } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any);
 				expect.fail('Should have thrown');
@@ -510,7 +519,7 @@ describe('AI Keys API', () => {
 							provider: 'openai'
 						})
 					},
-					platform: { env: { KV: mockKV } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any);
 				expect.fail('Should have thrown');
@@ -540,7 +549,7 @@ describe('AI Keys API', () => {
 							name: 'New Name'
 						})
 					},
-					platform: { env: { KV: mockKV } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any);
 				expect.fail('Should have thrown');
@@ -568,7 +577,7 @@ describe('AI Keys API', () => {
 				await PATCH({
 					params: { id: 'key1' },
 					request: { json: vi.fn().mockResolvedValue({ enabled: false }) },
-					platform: { env: { KV: mockKV } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any);
 				expect.fail('Should have thrown');
@@ -597,7 +606,7 @@ describe('AI Keys API', () => {
 			try {
 				await DELETE({
 					params: { id: 'key1' },
-					platform: { env: { KV: mockKV } },
+					platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: mockKV } },
 					locals: { user: { id: '1', isOwner: true } }
 				} as any);
 				expect.fail('Should have thrown');

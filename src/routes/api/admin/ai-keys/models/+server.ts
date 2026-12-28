@@ -1,3 +1,4 @@
+import { aiKeySpec, readRecordWithSecret } from '$lib/server/secret-store';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -185,32 +186,26 @@ export const GET: RequestHandler = async ({ platform, locals, url }) => {
 	const keyId = url.searchParams.get('keyId');
 	let apiKey: string | null = null;
 
+	// Stored keys are sealed: read them through the secret store.
+	const openAiKey = async (id: string): Promise<string | null> => {
+		const found = await readRecordWithSecret<Record<string, unknown>>(
+			platform,
+			`ai_key:${id}`,
+			aiKeySpec(id)
+		);
+		const { provider, apiKey } = found?.record ?? {};
+		return provider === 'openai' && typeof apiKey === 'string' && apiKey ? apiKey : null;
+	};
+
 	// If a specific key ID is provided, use that key
-	if (keyId && platform?.env?.KV) {
-		const keyData = await platform.env.KV.get(`ai_key:${keyId}`);
-		if (keyData) {
-			const key = JSON.parse(keyData);
-			if (key.provider === 'openai' && key.apiKey) {
-				apiKey = key.apiKey;
-			}
-		}
-	}
+	if (keyId && platform?.env?.KV) apiKey = await openAiKey(keyId);
 
 	// If no specific key, try to find any OpenAI key
 	if (!apiKey && platform?.env?.KV) {
 		const keysList = await platform.env.KV.get('ai_keys_list');
-		if (keysList) {
-			const keyIds = JSON.parse(keysList);
-			for (const id of keyIds) {
-				const keyData = await platform.env.KV.get(`ai_key:${id}`);
-				if (keyData) {
-					const key = JSON.parse(keyData);
-					if (key.provider === 'openai' && key.apiKey) {
-						apiKey = key.apiKey;
-						break;
-					}
-				}
-			}
+		for (const id of keysList ? JSON.parse(keysList) : []) {
+			apiKey = await openAiKey(id);
+			if (apiKey) break;
 		}
 	}
 

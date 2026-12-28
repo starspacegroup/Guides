@@ -42,6 +42,7 @@ describe('OpenAI Chat Service', () => {
 				name: 'OpenAI Production',
 				provider: 'openai',
 				apiKey: 'sk-test123',
+				apiKeyLast4: null,
 				enabled: true
 			});
 		});

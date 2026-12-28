@@ -135,7 +135,7 @@ describe('auth key collection routes', () => {
 		const put = vi.fn();
 		const response = await createAuthKey({
 			locals: owner,
-			platform: { env: { KV: { put } } },
+			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: { put, get: vi.fn() } } },
 			request: {
 				json: async () => ({
 					name: 'Discord',

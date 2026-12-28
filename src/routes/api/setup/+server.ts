@@ -1,4 +1,5 @@
 import { requireOwner } from '$lib/server/auth-guards';
+import { authConfigSpec, sealRecordSecret } from '$lib/server/secret-store';
 import { readSetupState } from '$lib/server/setup-state';
 import { error, isHttpError, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -59,22 +60,25 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 			);
 		const githubUser = await response.json();
 		const now = new Date().toISOString();
+		// Sealed before anything is written, so a bad ENCRYPTION_KEY leaves nothing half done.
+		const config = await sealRecordSecret(
+			platform,
+			{
+				id: crypto.randomUUID(),
+				provider: 'github',
+				clientId: data.clientId,
+				createdAt: now,
+				updatedAt: now
+			},
+			authConfigSpec('github'),
+			String(data.clientSecret)
+		);
 		// Owner first, OAuth config last. These three writes are not atomic, and this order means a
 		// failure part way through leaves an installation that cannot authenticate anyone rather
 		// than one that can authenticate everyone as nobody.
 		await kv.put('github_owner_id', String(githubUser.id));
 		await kv.put('github_owner_username', String(githubUser.login));
-		await kv.put(
-			'auth_config:github',
-			JSON.stringify({
-				id: crypto.randomUUID(),
-				provider: 'github',
-				clientId: data.clientId,
-				clientSecret: data.clientSecret,
-				createdAt: now,
-				updatedAt: now
-			})
-		);
+		await kv.put('auth_config:github', JSON.stringify(config));
 		return json({
 			success: true,
 			message: `Configuration saved! Admin user set to @${githubUser.login}.`,

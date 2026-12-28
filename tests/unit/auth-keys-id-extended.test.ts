@@ -58,13 +58,13 @@ describe('auth key mutation security', () => {
 					clientId: 'client'
 				})
 			},
-			platform: { env: { KV: { get, put, delete: vi.fn() } } }
+			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: { get, put, delete: vi.fn() } } }
 		} as any);
 		expect(response.status).toBe(200);
 		const saved = JSON.parse(put.mock.calls[0][1]);
 		expect(saved).toMatchObject({
 			id: 'discord-key',
-			clientSecret: 'existing',
+			clientSecret: expect.stringMatching(/^v1\./),
 			updatedBy: 'owner'
 		});
 	});
@@ -82,9 +82,9 @@ describe('auth key mutation security', () => {
 					clientSecret: 'new'
 				})
 			},
-			platform: { env: { KV: kv } }
+			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: kv } }
 		} as any);
-		expect(JSON.parse(kv.put.mock.calls[0][1]).clientSecret).toBe('new');
+		expect(JSON.parse(kv.put.mock.calls[0][1]).clientSecret).toMatch(/^v1\./);
 	});
 
 	it.each([
@@ -94,7 +94,7 @@ describe('auth key mutation security', () => {
 		const input: any = {
 			locals: owner,
 			params: { id: 'setup' },
-			platform: { env: { KV: { get: vi.fn().mockResolvedValue(config('github', 'setup')) } } }
+			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: { get: vi.fn().mockResolvedValue(config('github', 'setup')) } } }
 		};
 		if (handler === PUT)
 			input.request = {
@@ -115,7 +115,7 @@ describe('auth key mutation security', () => {
 		const response = await DELETE({
 			locals: owner,
 			params: { id: 'discord-key' },
-			platform: { env: { KV: kv } }
+			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: kv } }
 		} as any);
 		expect(response.status).toBe(200);
 		expect(kv.delete).toHaveBeenCalledWith('auth_config:discord');
@@ -134,7 +134,7 @@ describe('auth key mutation security', () => {
 			DELETE({
 				locals: owner,
 				params: { id: 'id' },
-				platform: { env: { KV: { get: vi.fn().mockResolvedValue('{') } } }
+				platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: { get: vi.fn().mockResolvedValue('{') } } }
 			} as any)
 		).rejects.toBeInstanceOf(SyntaxError);
 	});

@@ -29,6 +29,7 @@ describe('AI Keys Toggle API', () => {
 
 		mockPlatform = {
 			env: {
+				ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
 				KV: mockKV
 			}
 		};

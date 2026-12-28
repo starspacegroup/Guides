@@ -1,4 +1,5 @@
 import { requireOwner } from '$lib/server/auth-guards';
+import { authConfigSpec, sealRecordSecret } from '$lib/server/secret-store';
 import {
 	AUTH_PROVIDERS,
 	isAuthProvider,
@@ -55,17 +56,19 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 			throw error(400, 'Missing required fields');
 		const id = crypto.randomUUID();
 		const createdAt = new Date().toISOString();
-		await platform.env.KV.put(
-			`auth_config:${input.provider}`,
-			JSON.stringify({
+		const config = await sealRecordSecret(
+			platform,
+			{
 				id,
 				provider: input.provider,
 				clientId: input.clientId,
-				clientSecret: input.clientSecret,
 				createdAt,
 				updatedAt: createdAt
-			})
+			},
+			authConfigSpec(input.provider),
+			input.clientSecret
 		);
+		await platform.env.KV.put(`auth_config:${input.provider}`, JSON.stringify(config));
 		return json({
 			success: true,
 			key: {

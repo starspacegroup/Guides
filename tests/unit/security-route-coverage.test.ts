@@ -152,7 +152,7 @@ describe('secure setup route', () => {
 		);
 		const store = kv();
 		const response = await setupPost({
-			platform: { env: { KV: store, SETUP_SECRET: 'setup' } },
+			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: store, SETUP_SECRET: 'setup' } },
 			locals: {},
 			request: {
 				headers: new Headers({ authorization: 'Bearer setup' }),
