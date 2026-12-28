@@ -154,8 +154,8 @@
 			</div>
 		</div>
 		<div class="page-header-actions">
-			{#if !isCreateMode && item}
-				<a class="btn btn-secondary" href={`/admin/cms/${contentType.slug}/${item.id}/history`}>History</a>
+			{#if !isCreateMode && editorItem}
+				<a class="btn btn-secondary" href={`/admin/cms/${contentType.slug}/${editorItem.id}/history`}>History</a>
 			{/if}
 			<a class="btn btn-secondary" href={getBackHref()}>Cancel</a>
 			<button class="btn btn-primary" type="button" on:click={handleSave} disabled={isLoading}>

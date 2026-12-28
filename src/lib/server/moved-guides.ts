@@ -9,7 +9,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 export async function keepOldAddress(
 	db: D1Database,
 	type: Pick<ContentTypeParsed, 'slug' | 'settings'>,
-	before: Pick<ContentItemParsed, 'slug' | 'status'>,
+	before: { slug: string; status: string },
 	after: Pick<ContentItemParsed, 'slug'>
 ): Promise<void> {
 	if (before.status !== 'published' || before.slug === after.slug) return;

@@ -230,9 +230,9 @@ export interface UpdateContentItemInput {
 	slug?: string;
 	status?: ContentItemStatus;
 	fields?: Record<string, unknown>;
-	seoTitle?: string;
-	seoDescription?: string;
-	seoImage?: string;
+	seoTitle?: string | null;
+	seoDescription?: string | null;
+	seoImage?: string | null;
 	tagIds?: string[];
 	/** Called with the stored row just before it is overwritten (guide history). */
 	beforeWrite?: (existing: ContentItem) => Promise<void>;
