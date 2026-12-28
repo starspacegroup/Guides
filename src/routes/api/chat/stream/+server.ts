@@ -3,6 +3,7 @@ import {
 	getEnabledOpenAIKey,
 	streamChatCompletion
 } from '$lib/services/openai-chat';
+import { CHAT_LIMITS, hitLimits, tooManyRequests } from '$lib/server/request-limit';
 import { calculateCost, getModelDisplayName } from '$lib/utils/cost';
 import type { RequestEvent } from '@sveltejs/kit';
 import { error } from '@sveltejs/kit';
@@ -15,6 +16,11 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 	// Check authentication
 	if (!locals.user) {
 		throw error(401, 'Unauthorized');
+	}
+
+	if (platform?.env?.DB) {
+		const limit = await hitLimits(platform.env.DB, CHAT_LIMITS, locals.user.id);
+		if (!limit.allowed) return tooManyRequests(limit.retryAfter);
 	}
 
 	try {

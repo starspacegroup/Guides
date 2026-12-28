@@ -1,4 +1,5 @@
 import { createRealtimeSession, getEnabledOpenAIKey } from '$lib/services/openai-chat';
+import { hitLimits, tooManyRequests, VOICE_LIMITS } from '$lib/server/request-limit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { error, json } from '@sveltejs/kit';
 
@@ -10,6 +11,11 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 	// Check authentication
 	if (!locals.user) {
 		throw error(401, 'Unauthorized');
+	}
+
+	if (platform?.env?.DB) {
+		const limit = await hitLimits(platform.env.DB, VOICE_LIMITS, locals.user.id);
+		if (!limit.allowed) return tooManyRequests(limit.retryAfter);
 	}
 
 	try {

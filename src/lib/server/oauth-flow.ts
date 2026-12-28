@@ -1,6 +1,12 @@
 import { reconcileOAuthAccount } from '$lib/server/oauth-account';
 import { applyDiscordProfile } from '$lib/server/discord-profile';
 import { finalizeOAuthLogin } from '$lib/server/oauth-finalization';
+import {
+	clientAddress,
+	hitLimits,
+	OAUTH_START_LIMITS,
+	tooManyRequests
+} from '$lib/server/request-limit';
 import { resolveOwnerStatus } from '$lib/utils/auth-identity';
 import { getAuthProviderCredentials } from '$lib/utils/auth-provider-config';
 import {
@@ -187,7 +193,10 @@ async function fetchIdentity(provider: OAuthProvider, accessToken: string): Prom
 	};
 }
 
-export async function startOAuth(provider: OAuthProvider, event: RouteEvent): Promise<never> {
+export async function startOAuth(
+	provider: OAuthProvider,
+	event: RouteEvent
+): Promise<Response> {
 	const { platform, url, cookies, locals } = event;
 	let clientId: string | undefined;
 	try {
@@ -197,6 +206,8 @@ export async function startOAuth(provider: OAuthProvider, event: RouteEvent): Pr
 	}
 	if (!clientId) throw redirect(302, '/setup?error=oauth_not_configured');
 	if (!platform?.env.DB) throw redirect(302, '/auth/login?error=oauth_failed');
+	const limit = await hitLimits(platform.env.DB, OAUTH_START_LIMITS, clientAddress(event.request));
+	if (!limit.allowed) return tooManyRequests(limit.retryAfter);
 	const sessionToken = await decodeDatabaseSessionCookie(
 		cookies.get('session'),
 		platform.env.SESSION_SECRET

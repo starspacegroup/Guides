@@ -1,5 +1,12 @@
 import { requireOwner } from '$lib/server/auth-guards';
 import { authConfigSpec, sealRecordSecret } from '$lib/server/secret-store';
+import { timingSafeEqualStrings } from '$lib/server/timing-safe';
+import {
+	clientAddress,
+	hitLimits,
+	SETUP_LIMITS,
+	tooManyRequests
+} from '$lib/server/request-limit';
 import { readSetupState } from '$lib/server/setup-state';
 import { error, isHttpError, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -32,9 +39,18 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 			requireOwner(locals);
 			throw error(403, 'Setup is locked. Use the owner-only reset endpoint first.');
 		}
+		if (platform.env.DB) {
+			const limit = await hitLimits(platform.env.DB, SETUP_LIMITS, clientAddress(request));
+			if (!limit.allowed) return tooManyRequests(limit.retryAfter);
+		}
 		const setupSecret = platform.env.SETUP_SECRET;
 		if (!setupSecret) throw error(503, 'SETUP_SECRET is not configured');
-		if (request.headers.get('authorization') !== `Bearer ${setupSecret}`)
+		if (
+			!timingSafeEqualStrings(
+				request.headers.get('authorization') ?? '',
+				`Bearer ${setupSecret}`
+			)
+		)
 			throw error(401, 'Invalid setup credentials');
 		const data = await request.json();
 		if (!data.clientId || !data.clientSecret)
