@@ -1,3 +1,4 @@
+import { auditAround } from '$lib/server/audit';
 import { canonicalRedirect, httpsRedirect, withHostRobots } from '$lib/server/canonical-host';
 import { checkOrigin, crossSiteResponse, originInputFor } from '$lib/server/origin-guard';
 import { withSecurityHeaders } from '$lib/server/security-headers';
@@ -69,9 +70,13 @@ export const originGuardHandler: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
+/** One row per successful admin change. Before auth: it reads `locals.user` after the response. */
+export const auditHandler: Handle = ({ event, resolve }) => auditAround(event, resolve);
+
 export const handle = sequence(
 	securityHeadersHandler,
 	canonicalHostHandler,
 	originGuardHandler,
+	auditHandler,
 	authHandler
 );

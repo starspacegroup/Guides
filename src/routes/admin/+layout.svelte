@@ -6,7 +6,8 @@
 		{ path: '/admin/users', label: 'Users', icon: 'users' },
 		{ path: '/admin/auth-keys', label: 'Auth Keys', icon: 'key' },
 		{ path: '/admin/ai-keys', label: 'AI Keys', icon: 'sparkles' },
-		{ path: '/admin/cms', label: 'CMS', icon: 'document' }
+		{ path: '/admin/cms', label: 'CMS', icon: 'document' },
+		{ path: '/admin/audit', label: 'Audit log', icon: 'document' }
 	];
 
 	$: isFullBleedRoute = /^\/admin\/cms\/[^/]+\/[^/]+$/.test($page.url.pathname);
