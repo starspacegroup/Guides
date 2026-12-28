@@ -25,7 +25,9 @@ function platform(kv = createFakeKV(), env: Record<string, string> = {}) {
 	return { env: { KV: kv, ...env } } as any;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe('key resolution', () => {
 	it('uses ENCRYPTION_KEY and never creates a KV key', async () => {
