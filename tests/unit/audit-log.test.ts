@@ -83,6 +83,13 @@ describe('audit detail', () => {
 	it('every rule names a route and method that exist', () => {
 		for (const key of Object.keys(AUDIT_RULES)) {
 			const [method, route] = key.split(' ');
+			if (method === 'ACTION') {
+				const [page, action] = route.split('?/');
+				expect(readFileSync(join('src/routes', page, '+page.server.ts'), 'utf8'), key).toContain(
+					`${action}: async`
+				);
+				continue;
+			}
 			const file = join('src/routes', route, '+server.ts');
 			expect(statSync(file).isFile(), key).toBe(true);
 			expect(readFileSync(file, 'utf8'), key).toMatch(

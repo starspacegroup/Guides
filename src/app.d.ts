@@ -34,6 +34,7 @@ declare global {
 				SESSION_SECRET?: string;
 				SETUP_SECRET?: string;
 				SECURITY_CONTACT?: string;
+				REDIRECT_ALLOWED_HOSTS?: string;
 				ENCRYPTION_KEY?: string;
 				ENCRYPTION_KEY_PREVIOUS?: string;
 			};

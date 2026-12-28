@@ -1,6 +1,17 @@
 import { auditAround } from '$lib/server/audit';
 import { canonicalRedirect, httpsRedirect, withHostRobots } from '$lib/server/canonical-host';
 import { checkOrigin, crossSiteResponse, originInputFor } from '$lib/server/origin-guard';
+import {
+	allowedRedirectHosts,
+	getRedirectByFromPath,
+	recordRedirectHit,
+	redirectLocation
+} from '$lib/server/redirects';
+import {
+	isConvertibleHtml,
+	prefersMarkdown,
+	toMarkdownResponse
+} from '$lib/server/markdown-negotiation';
 import { withSecurityHeaders } from '$lib/server/security-headers';
 import { recordPageViewBuffered } from '$lib/utils/page-view-buffer';
 import {
@@ -196,11 +207,71 @@ export const usageHandler: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
+/**
+ * Admin-managed redirects (/admin/redirects). Consulted only
+ * when the response is already a 404 for a GET/HEAD, so healthy pages pay
+ * nothing. Checking the response rather than `route.id` matters: catch-all
+ * routes like /[contentType] match any single segment and 404 from their load.
+ *
+ * Sits INSIDE usageHandler (a bounced request is counted once, as the redirect
+ * it became) and OUTSIDE auth and pageViewsHandler (a redirect is never a page
+ * view, and the stale 404 render is simply discarded). A missing table or a D1
+ * error falls through to the plain 404.
+ *
+ * Exported for direct unit testing (sequence() needs Kit's request store).
+ */
+export const redirectsHandler: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	const method = event.request.method;
+	const db = event.platform?.env?.DB;
+	if (response.status !== 404 || !db || (method !== 'GET' && method !== 'HEAD')) return response;
+
+	try {
+		const redirect = await getRedirectByFromPath(db, event.url.pathname);
+		if (!redirect) return response;
+		const location = redirectLocation(
+			redirect,
+			event.url,
+			allowedRedirectHosts(event.platform?.env?.REDIRECT_ALLOWED_HOSTS)
+		);
+		if (!location) return response;
+		const hit = recordRedirectHit(db, redirect.id).catch(() => {});
+		if (event.platform?.context?.waitUntil) {
+			event.platform.context.waitUntil(hit);
+		} else {
+			await hit;
+		}
+		return new Response(null, { status: redirect.status, headers: { location } });
+	} catch {
+		return response;
+	}
+};
+
+/**
+ * Serve Markdown to agents that ask for it with `Accept: text/markdown`. Runs outside the stats
+ * hook so an agent's read still counts as the HTML view it was.
+ */
+export const markdownHandler: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	if (!isConvertibleHtml(response)) return response;
+	response.headers.set('Vary', 'Accept');
+	if (!prefersMarkdown(event.request.headers.get('accept'))) return response;
+	try {
+		return await toMarkdownResponse(response);
+	} catch (error) {
+		// A conversion failure must never cost the caller the page.
+		console.error('markdown negotiation: conversion failed', error);
+		return response;
+	}
+};
+
 export const handle = sequence(
 	securityHeadersHandler,
 	usageHandler,
 	canonicalHostHandler,
 	originGuardHandler,
+	redirectsHandler,
+	markdownHandler,
 	auditHandler,
 	authHandler,
 	pageViewsHandler

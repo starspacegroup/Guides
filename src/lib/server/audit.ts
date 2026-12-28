@@ -348,6 +348,21 @@ export const AUDIT_RULES: Record<string, AuditRule> = {
 		targetType: 'setting',
 		summary: 'Revoked the stats token'
 	},
+	'ACTION /admin/redirects?/create': {
+		action: 'redirect.create',
+		targetType: 'redirect',
+		summary: 'Added a redirect'
+	},
+	'ACTION /admin/redirects?/update': {
+		action: 'redirect.update',
+		targetType: 'redirect',
+		summary: 'Changed a redirect'
+	},
+	'ACTION /admin/redirects?/delete': {
+		action: 'redirect.delete',
+		targetType: 'redirect',
+		summary: 'Deleted a redirect'
+	},
 	'POST /api/reset': {
 		action: 'site.reset',
 		targetType: 'site',

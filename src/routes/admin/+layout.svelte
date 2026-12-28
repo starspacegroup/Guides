@@ -8,6 +8,7 @@
 		{ path: '/admin/auth-keys', label: 'Auth Keys', icon: 'key' },
 		{ path: '/admin/ai-keys', label: 'AI Keys', icon: 'sparkles' },
 		{ path: '/admin/cms', label: 'CMS', icon: 'document' },
+		{ path: '/admin/redirects', label: 'Redirects', icon: 'document' },
 		{ path: '/admin/audit', label: 'Audit log', icon: 'document' }
 	];
 
