@@ -1,3 +1,6 @@
+import { canonicalRedirect, httpsRedirect, withHostRobots } from '$lib/server/canonical-host';
+import { checkOrigin, crossSiteResponse, originInputFor } from '$lib/server/origin-guard';
+import { withSecurityHeaders } from '$lib/server/security-headers';
 import { resolveOwnerStatus } from '$lib/utils/auth-identity';
 import { findValidSession } from '$lib/utils/db';
 import { decodeDatabaseSessionCookie } from '$lib/utils/session';
@@ -47,4 +50,28 @@ export const authHandler: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle = sequence(authHandler);
+/** HSTS, nosniff, frame and referrer headers. Outermost, so redirects get them too. */
+export const securityHeadersHandler: Handle = async ({ event, resolve }) =>
+	withSecurityHeaders(await resolve(event));
+
+/** Plain HTTP to https, www to the canonical host, and noindex on every other host. */
+export const canonicalHostHandler: Handle = async ({ event, resolve }) => {
+	const toHttps = httpsRedirect(event.url, event.request.method, event.request.headers);
+	if (toHttps) return toHttps;
+	const redirect = canonicalRedirect(event.url, event.request.method);
+	if (redirect) return redirect;
+	return withHostRobots(await resolve(event), event.url.hostname);
+};
+
+/** Refuses a cross-site write that rides on the session cookie. Runs before auth. */
+export const originGuardHandler: Handle = async ({ event, resolve }) => {
+	if (checkOrigin(originInputFor(event)) === 'deny') return crossSiteResponse();
+	return resolve(event);
+};
+
+export const handle = sequence(
+	securityHeadersHandler,
+	canonicalHostHandler,
+	originGuardHandler,
+	authHandler
+);

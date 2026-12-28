@@ -5,6 +5,15 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 const config = {
 	preprocess: vitePreprocess(),
 	kit: {
+		// Safe for every page; script-src stays open (src/lib/server/security-headers.ts).
+		csp: {
+			mode: 'auto',
+			directives: {
+				'object-src': ['none'],
+				'base-uri': ['self'],
+				'frame-ancestors': ['self']
+			}
+		},
 		adapter: adapter({
 			routes: {
 				include: ['/*'],

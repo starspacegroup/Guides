@@ -31,6 +31,9 @@ declare global {
 				DISCORD_CLIENT_SECRET?: string;
 				SESSION_SECRET?: string;
 				SETUP_SECRET?: string;
+				SECURITY_CONTACT?: string;
+				ENCRYPTION_KEY?: string;
+				ENCRYPTION_KEY_PREVIOUS?: string;
 			};
 			context: {
 				waitUntil(promise: Promise<unknown>): void;
