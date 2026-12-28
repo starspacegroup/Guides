@@ -103,6 +103,7 @@ This repo lives in a workspace of independent git repos:
 ## Security, stats and history (ported from NebulaKit)
 
 - `src/hooks.server.ts` runs, outermost first: security headers, usage meter, canonical host, cross-site write guard, admin redirects (404 only), Markdown negotiation, audit log, auth, page-view counts.
+- An open page takes a new deploy by itself (`src/lib/updates/`, `UpdateWatcher.svelte`; rules in dirac `docs/in-app-updates.md`). Mark unsaved state that no field shows with `data-unsaved`. The API must accept the previous build, and migrations add before they remove.
 - Stored OAuth client secrets and AI keys are sealed (`src/lib/server/secret-store.ts`). Read them only through `readRecordWithSecret` or `getAuthProviderCredentials`. Set `ENCRYPTION_KEY` (base64 of 32 bytes) as a secret; without it they are stored unsealed. Code older than this cannot read sealed values.
 - A new admin write route needs a rule in `AUDIT_RULES` (`src/lib/server/audit.ts`).
 - Stats are daily counters with no cookies or addresses: `/admin/stats`, and `/api/stats/summary` with the owner-issued token. Old rows are pruned when the stats page is opened.

@@ -4,6 +4,7 @@
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import Footer from '$lib/components/Footer.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
+	import UpdateWatcher from '$lib/components/UpdateWatcher.svelte';
 	import { showCommandPalette, toggleCommandPalette } from '$lib/stores/commandPalette';
 	import { resolvedTheme } from '$lib/stores/theme';
 	import { rainbowTitleRegion } from '$lib/utils/rainbow-title';
@@ -47,6 +48,8 @@
 		return () => window.removeEventListener('keydown', handleKeydown);
 	});
 </script>
+
+<UpdateWatcher />
 
 <div class="app">
 	<Navigation user={data.user} onCommandPaletteClick={toggleCommandPalette} />
