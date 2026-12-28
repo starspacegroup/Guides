@@ -8,6 +8,8 @@
 import { deleteContentItem, getContentItem, updateContentItem } from '$lib/services/cms';
 import { getContentTypeBySlug } from '$lib/services/cms';
 import { validateFields } from '$lib/cms/utils';
+import { keepOldAddress } from '$lib/server/moved-guides';
+import { recordRevision, type StoredGuide } from '$lib/server/revisions';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -57,6 +59,8 @@ export const PUT: RequestHandler = async ({ platform, locals, params, request })
 			if (fieldErrors.length) throw error(400, fieldErrors.join(', '));
 		}
 
+		const editor = locals.user.id;
+		let before: StoredGuide | undefined;
 		const item = await updateContentItem(db, params.id, {
 			title: body.title,
 			slug: body.slug,
@@ -65,12 +69,18 @@ export const PUT: RequestHandler = async ({ platform, locals, params, request })
 			seoTitle: body.seoTitle,
 			seoDescription: body.seoDescription,
 			seoImage: body.seoImage,
-			tagIds: body.tagIds
+			tagIds: body.tagIds,
+			beforeWrite: async (stored) => {
+				before = stored;
+				await recordRevision(db, stored, editor);
+			}
 		});
 
 		if (!item) {
 			throw error(404, 'Content item not found');
 		}
+
+		if (before) await keepOldAddress(db, contentType, before, item);
 
 		return json({ item });
 	} catch (err: any) {

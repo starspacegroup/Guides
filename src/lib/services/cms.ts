@@ -486,6 +486,7 @@ export async function updateContentItem(
 	if (!existing) {
 		return null;
 	}
+	await input.beforeWrite?.(existing);
 
 	const title = input.title ?? existing.title;
 	const slug = input.slug ?? existing.slug;

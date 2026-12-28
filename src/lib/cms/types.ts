@@ -234,6 +234,8 @@ export interface UpdateContentItemInput {
 	seoDescription?: string;
 	seoImage?: string;
 	tagIds?: string[];
+	/** Called with the stored row just before it is overwritten (guide history). */
+	beforeWrite?: (existing: ContentItem) => Promise<void>;
 }
 
 /** Paginated list result */

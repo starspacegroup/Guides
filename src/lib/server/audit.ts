@@ -363,6 +363,12 @@ export const AUDIT_RULES: Record<string, AuditRule> = {
 		targetType: 'redirect',
 		summary: 'Deleted a redirect'
 	},
+	'ACTION /admin/cms/[type]/[item]/history?/restore': {
+		action: 'content.restore',
+		targetType: 'content',
+		summary: 'Restored an earlier version of a guide',
+		param: 'item'
+	},
 	'POST /api/reset': {
 		action: 'site.reset',
 		targetType: 'site',
