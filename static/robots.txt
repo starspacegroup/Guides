@@ -11,6 +11,7 @@ Allow: /
 Disallow: /admin/
 Disallow: /api/
 Disallow: /auth/
+Disallow: /cdn-cgi/
 Disallow: /profile
 Disallow: /reset
 Disallow: /setup

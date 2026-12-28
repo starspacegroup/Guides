@@ -64,3 +64,42 @@ export function buildSitemapXml(entries: SitemapEntry[]): string {
 	}
 	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }
+
+export interface GuideForSearch {
+	title: string;
+	description?: string | null;
+	sectionName: string;
+	sectionPath: string;
+	path: string;
+	publishedAt?: string | null;
+	updatedAt?: string | null;
+}
+
+/**
+ * JSON-LD for a guide page (the article and its breadcrumb), as a script tag. `<` is escaped so
+ * that text from the database can never close the tag.
+ */
+export function guideJsonLdTag(guide: GuideForSearch): string {
+	const url = canonicalUrl(guide.path);
+	const graph = [
+		{
+			'@type': 'TechArticle',
+			headline: guide.title,
+			...(guide.description ? { description: guide.description } : {}),
+			...(guide.publishedAt ? { datePublished: guide.publishedAt } : {}),
+			...(guide.updatedAt ? { dateModified: guide.updatedAt } : {}),
+			mainEntityOfPage: url,
+			publisher: { '@type': 'Organization', name: '*Space', url: 'https://starspace.group' }
+		},
+		{
+			'@type': 'BreadcrumbList',
+			itemListElement: [
+				['Guides', canonicalUrl('/')],
+				[guide.sectionName, canonicalUrl(guide.sectionPath)],
+				[guide.title, url]
+			].map(([name, item], index) => ({ '@type': 'ListItem', position: index + 1, name, item }))
+		}
+	];
+	const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
+	return `<script type="application/ld+json">${json.replace(/</g, '\\u003c')}</script>`;
+}

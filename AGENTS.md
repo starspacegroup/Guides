@@ -99,3 +99,13 @@ This repo lives in a workspace of independent git repos:
 - [../nabu/CLAUDE.md](../nabu/CLAUDE.md) — nabu, sibling NebulaKit-derived app
 - [../sortalizer/AGENTS.md](../sortalizer/AGENTS.md) — sortalizer, sibling NebulaKit-derived app
 - [../CLAUDE.md](../CLAUDE.md) — workspace map with the full project list
+
+## Security, stats and history (ported from NebulaKit)
+
+- `src/hooks.server.ts` runs, outermost first: security headers, usage meter, canonical host, cross-site write guard, admin redirects (404 only), Markdown negotiation, audit log, auth, page-view counts.
+- Stored OAuth client secrets and AI keys are sealed (`src/lib/server/secret-store.ts`). Read them only through `readRecordWithSecret` or `getAuthProviderCredentials`. Set `ENCRYPTION_KEY` (base64 of 32 bytes) as a secret; without it a key is generated and kept in KV. Code older than this cannot read sealed values.
+- A new admin write route needs a rule in `AUDIT_RULES` (`src/lib/server/audit.ts`).
+- Stats are daily counters with no cookies or addresses: `/admin/stats`, and `/api/stats/summary` with the owner-issued token. Old rows are pruned when the stats page is opened.
+- Rate limits live in `src/lib/server/request-limit.ts`.
+- Optional variables: `SECURITY_CONTACT` (serves `/.well-known/security.txt`), `REDIRECT_ALLOWED_HOSTS`.
+- Guide history: `/admin/cms/[type]/[item]/history`. Renaming a published guide adds a 301 redirect.

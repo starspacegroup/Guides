@@ -217,7 +217,7 @@
 							{#if setupInfo.resetRouteDisabled}
 								The /reset route is disabled
 							{:else}
-								The /reset route is publicly accessible
+								The /reset route is enabled for the owner
 							{/if}
 						</span>
 					</div>
@@ -248,11 +248,10 @@
 							<line x1="12" y1="8" x2="12" y2="12" />
 							<line x1="12" y1="16" x2="12.01" y2="16" />
 						</svg>
-						Security Risk
+						Reset is enabled
 					</div>
 					<p class="hint">
-						The reset route allows anyone to reset your OAuth configuration. Disable it to secure
-						your installation.
+						Only the signed-in owner can use it. Disable it to guard against an accidental reset.
 					</p>
 				{:else}
 					<div class="status status-success">

@@ -10,6 +10,7 @@
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import { enhanceCodeBlocks } from '$lib/utils/codeBlocks';
 	import { getMarkdownHeadings, renderMarkdownToHtml } from '$lib/utils/markdown';
+	import { guideJsonLdTag } from '$lib/utils/seo';
 
 	export let data: PageData;
 
@@ -23,6 +24,16 @@
 	$: headerDemo = resolveHeaderDemo(item?.fields?.header_demo);
 	$: canEditGuide = Boolean(data.user?.isAdmin || data.user?.isOwner);
 	$: editHref = `/admin/cms/${contentType.slug}/${item.id}`;
+
+	$: jsonLd = guideJsonLdTag({
+		title: item.seoTitle || item.title,
+		description: item.seoDescription,
+		sectionName: contentType.name,
+		sectionPath: contentType.settings.routePrefix || `/${contentType.slug}`,
+		path: `${contentType.settings.routePrefix || `/${contentType.slug}`}/${item.slug}`,
+		publishedAt: item.publishedAt,
+		updatedAt: item.updatedAt
+	});
 
 	function formatDate(dateStr: string | null): string {
 		if (!dateStr) return '';
@@ -53,6 +64,10 @@
 	type="article"
 	publishedTime={item.publishedAt || ''}
 />
+
+<svelte:head>
+	{@html jsonLd}
+</svelte:head>
 
 <div class="cms-item-page">
 	<div class="cms-item-page-bar">

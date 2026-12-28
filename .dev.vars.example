@@ -15,3 +15,8 @@ DISCORD_CLIENT_SECRET=your_discord_client_secret_here
 
 # Note: .dev.vars is gitignored and should never be committed
 # These values are used by `wrangler dev` for local development
+
+# Optional. Base64 of 32 random bytes (openssl rand -base64 32): encrypts stored OAuth and AI secrets.
+# ENCRYPTION_KEY=
+# Optional. Email or https URL, published at /.well-known/security.txt.
+# SECURITY_CONTACT=
