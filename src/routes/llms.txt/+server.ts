@@ -2,22 +2,25 @@ import { getPublicGuideCollections } from '$lib/services/cms';
 import { canonicalUrl } from '$lib/utils/seo';
 import type { RequestHandler } from './$types';
 
-/** A map of the guides for AI agents (llmstxt.org). Each page also answers `Accept: text/markdown`. */
+/** A map of the guides for AI agents (llmstxt.org). Other pages answer `Accept: text/markdown`. */
 export const GET: RequestHandler = async ({ platform }) => {
 	const lines = [
 		'# Guides',
 		'',
 		'> Software guides from the *Space Discord community.',
 		'',
-		'Send `Accept: text/markdown` to get any page as Markdown.'
+		'Each link is the guide as Markdown. Drop `.md` for the web page.',
+		'Before you build a feature, look here for a guide that applies, and follow its Must list.',
+		`Setup for any AI tool: ${canonicalUrl('/agents')}`
 	];
 	const db = platform?.env?.DB;
 	if (db) {
 		try {
-			for (const collection of await getPublicGuideCollections(db, null)) {
+			for (const collection of await getPublicGuideCollections(db, null, { excerpts: true })) {
 				lines.push('', `## ${collection.name}`, '');
 				for (const item of collection.items) {
-					lines.push(`- [${item.title}](${canonicalUrl(item.href)})`);
+					const summary = item.excerpt ? `: ${item.excerpt.replace(/\s+/g, ' ')}` : '';
+					lines.push(`- [${item.title}](${canonicalUrl(item.href)}.md)${summary}`);
 				}
 			}
 		} catch (err) {

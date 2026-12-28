@@ -6,7 +6,7 @@ import { buildSitemapXml, type SitemapEntry } from '$lib/utils/seo';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ platform }) => {
-	const entries: SitemapEntry[] = [{ path: '/' }, { path: '/privacy' }, { path: '/terms' }];
+	const entries: SitemapEntry[] = [{ path: '/' }, { path: '/agents' }, { path: '/privacy' }, { path: '/terms' }];
 
 	const db = platform?.env?.DB;
 	if (db) {

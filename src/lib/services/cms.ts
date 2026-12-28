@@ -174,7 +174,8 @@ export async function getContentTypeBySlug(
  */
 export async function getPublicGuideCollections(
 	db: D1Database,
-	itemsPerType: number | null = 3
+	itemsPerType: number | null = 3,
+	options: { excerpts?: boolean } = {}
 ): Promise<PublicGuideCollection[]> {
 	await syncContentTypes(db);
 
@@ -219,7 +220,10 @@ export async function getPublicGuideCollections(
 				items: finalResult.items.map((item) => ({
 					title: item.title,
 					href: `${href}/${item.slug}`,
-					publishedAt: item.publishedAt
+					publishedAt: item.publishedAt,
+					...(options.excerpts && typeof item.fields.excerpt === 'string'
+						? { excerpt: item.fields.excerpt }
+						: {})
 				}))
 			};
 		})

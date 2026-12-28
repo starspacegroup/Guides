@@ -37,6 +37,7 @@
 					<h3 class="footer-heading">Resources</h3>
 					<ul class="footer-links">
 						<li><a href="/user-interface">User Interface</a></li>
+						<li><a href="/agents">Use with your AI</a></li>
 						<li>
 							<a
 								href="https://github.com/starspacegroup/Guides"

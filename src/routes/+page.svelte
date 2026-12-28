@@ -68,6 +68,14 @@
 />
 
 <section class="landing">
+	<a class="agents-callout" href="/agents">
+		<span class="agents-copy">
+			<strong>Use these guides with your AI</strong>
+			<span>Copy one line, and your assistant reads them before it builds. Any tool, any system.</span>
+		</span>
+		<span class="agents-go">Set it up →</span>
+	</a>
+
 	<div class="hero">
 		<div class="hero-copy">
 			<div class="hero-intro">
@@ -321,6 +329,34 @@
 		gap: 0.8rem;
 		margin-top: 0.2rem;
 		flex-wrap: wrap;
+	}
+
+	.agents-callout {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--spacing-md);
+		padding: var(--spacing-md) var(--spacing-lg);
+		border: 2px solid var(--color-primary);
+		border-radius: var(--radius-lg);
+		background: var(--color-surface);
+		color: var(--color-text);
+		text-decoration: none;
+	}
+
+	.agents-copy {
+		display: grid;
+		gap: 0.25rem;
+	}
+
+	.agents-copy strong {
+		font-size: 1.25rem;
+	}
+
+	.agents-go {
+		font-weight: 700;
+		text-decoration: underline;
 	}
 
 	.button {

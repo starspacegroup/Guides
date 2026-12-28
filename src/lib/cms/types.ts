@@ -252,6 +252,8 @@ export interface PublicGuideLink {
 	title: string;
 	href: string;
 	publishedAt: string | null;
+	/** Only when asked for: it would otherwise travel with every page. */
+	excerpt?: string;
 }
 
 /** Public guide collection surfaced in browse UIs like the home page and command palette */
