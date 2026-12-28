@@ -5,7 +5,6 @@ import {
 	SecretBoxError
 } from '../../src/lib/server/secret-box';
 import {
-	AUTO_KEY_KV_KEY,
 	aiKeySpec,
 	authConfigSpec,
 	ensureRecordSealed,
@@ -34,44 +33,28 @@ describe('key resolution', () => {
 		const kv = createFakeKV();
 		const p = platform(kv, { ENCRYPTION_KEY: OP_KEY });
 		const envelope = await sealSecret(p, 'ai-key', 'a', 'sk-secret-value-1234');
-		expect(kv.data.has(AUTO_KEY_KV_KEY)).toBe(false);
+		expect(kv.data.size).toBe(0);
 		expect((await createSecretBox(OP_KEY).open(envelope, 'ai-key', 'a')).plaintext).toBe(
 			'sk-secret-value-1234'
 		);
 		expect(await getEncryptionStatus(p)).toEqual({ mode: 'operator', previousKeys: 0 });
 	});
 
-	it('without ENCRYPTION_KEY generates one KV-held key on first save and reuses it', async () => {
+	it('without ENCRYPTION_KEY stores the value as it is and never mints a key', async () => {
 		const kv = createFakeKV();
 		const p = platform(kv);
+		expect(await sealSecret(p, 'ai-key', 'a', 'value-one-123456')).toBe('value-one-123456');
+		expect(await getSecretBox(p)).toBeNull();
 		expect(await getEncryptionStatus(p)).toEqual({ mode: 'none', previousKeys: 0 });
-
-		const first = await sealSecret(p, 'ai-key', 'a', 'value-one-123456');
-		const stored = kv.data.get(AUTO_KEY_KV_KEY)!;
-		expect(Buffer.from(stored, 'base64')).toHaveLength(32);
-		const second = await sealSecret(p, 'ai-key', 'b', 'value-two-123456');
-		expect(kv.data.get(AUTO_KEY_KV_KEY)).toBe(stored);
-
-		expect((await revealSecret(p, 'ai-key', 'a', first)).value).toBe('value-one-123456');
-		expect((await revealSecret(p, 'ai-key', 'b', second)).value).toBe('value-two-123456');
-		expect(await getEncryptionStatus(p)).toEqual({ mode: 'auto', previousKeys: 0 });
-	});
-
-	it('survives a KV that has not yet caught up with the key it just wrote', async () => {
-		const kv = createFakeKV();
-		const get = kv.get;
-		kv.get = vi.fn(async (key: string) => (key === AUTO_KEY_KV_KEY ? null : get(key)));
-		const envelope = await sealSecret(platform(kv), 'p', 'r', 'some-secret-value');
-		const stored = kv.data.get(AUTO_KEY_KV_KEY)!;
-		expect((await createSecretBox(stored).open(envelope, 'p', 'r')).plaintext).toBe(
-			'some-secret-value'
-		);
-	});
-
-	it('a read never mints a key', async () => {
-		const kv = createFakeKV();
-		expect(await getSecretBox(platform(kv), { create: false })).toBeNull();
 		expect(kv.data.size).toBe(0);
+	});
+
+	it('without ENCRYPTION_KEY a read leaves a plaintext record untouched', async () => {
+		const raw = JSON.stringify({ id: 'k1', apiKey: 'sk-live-ABCDEFGH9999' });
+		const kv = createFakeKV({ 'ai_key:k1': raw });
+		const read = await readRecordWithSecret<any>(platform(kv), 'ai_key:k1', aiKeySpec('k1'));
+		expect(read?.record.apiKey).toBe('sk-live-ABCDEFGH9999');
+		expect([...kv.data]).toEqual([['ai_key:k1', raw]]);
 	});
 
 	it('refuses to seal when ENCRYPTION_KEY is malformed instead of falling back', async () => {
@@ -82,23 +65,8 @@ describe('key resolution', () => {
 		expect(kv.data.size).toBe(0);
 	});
 
-	it('refuses to seal with no platform or no KV and no operator key', async () => {
+	it('refuses to seal with no platform', async () => {
 		await expect(sealSecret(undefined, 'p', 'r', 'x')).rejects.toThrow(/Platform/);
-		await expect(sealSecret({ env: {} } as any, 'p', 'r', 'x')).rejects.toThrow(/KV/);
-	});
-
-	it('does not overwrite a corrupt auto key', async () => {
-		const kv = createFakeKV({ [AUTO_KEY_KV_KEY]: 'garbage' });
-		await expect(sealSecret(platform(kv), 'p', 'r', 'x')).rejects.toBeInstanceOf(SecretBoxError);
-		expect(kv.data.get(AUTO_KEY_KV_KEY)).toBe('garbage');
-	});
-
-	it('ignores a corrupt auto key when an operator key is set', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const kv = createFakeKV({ [AUTO_KEY_KV_KEY]: 'garbage' });
-		const p = platform(kv, { ENCRYPTION_KEY: OP_KEY });
-		const envelope = await sealSecret(p, 'p', 'r', 'fine-value-123456');
-		expect((await revealSecret(p, 'p', 'r', envelope)).value).toBe('fine-value-123456');
 	});
 
 	it('reports previous keys in status', async () => {
@@ -123,12 +91,14 @@ describe('revealSecret', () => {
 		}
 	});
 
-	it('returns legacy plaintext and asks for a rewrite, even with no key at all', async () => {
+	it('returns legacy plaintext and asks for a rewrite only when there is a key', async () => {
 		expect(await revealSecret(platform(), 'p', 'r', 'sk-legacy-plaintext')).toEqual({
 			value: 'sk-legacy-plaintext',
 			status: 'legacy',
-			rewrite: true
+			rewrite: false
 		});
+		const keyed = platform(createFakeKV(), { ENCRYPTION_KEY: OP_KEY });
+		expect((await revealSecret(keyed, 'p', 'r', 'sk-legacy-plaintext')).rewrite).toBe(true);
 	});
 
 	it('reports undecryptable (and does not throw) when the key is gone', async () => {
@@ -180,7 +150,7 @@ describe('readRecordWithSecret', () => {
 		const kv = createFakeKV({
 			'ai_key:k1': JSON.stringify({ id: 'k1', name: 'Prod', apiKey: 'sk-live-ABCDEFGH9999' })
 		});
-		const p = platform(kv);
+		const p = platform(kv, { ENCRYPTION_KEY: OP_KEY });
 		const result = await readRecordWithSecret<any>(p, 'ai_key:k1', spec);
 
 		expect(result?.status).toBe('legacy');
@@ -205,7 +175,11 @@ describe('readRecordWithSecret', () => {
 			'ai_key:k1': JSON.stringify({ id: 'k1', apiKey: 'legacy-secret-value' })
 		});
 		kv.put = vi.fn().mockRejectedValue(new Error('KV down'));
-		const result = await readRecordWithSecret<any>(platform(kv), 'ai_key:k1', spec);
+		const result = await readRecordWithSecret<any>(
+			platform(kv, { ENCRYPTION_KEY: OP_KEY }),
+			'ai_key:k1',
+			spec
+		);
 		expect(result?.record.apiKey).toBe('legacy-secret-value');
 		expect(err).toHaveBeenCalled();
 		expect(JSON.parse(kv.data.get('ai_key:k1')!).apiKey).toBe('legacy-secret-value');
@@ -232,29 +206,6 @@ describe('readRecordWithSecret', () => {
 		const second = await readRecordWithSecret<any>(retired, 'ai_key:k1', spec);
 		expect(second?.record.apiKey).toBe('rotating-secret-1');
 		expect(second?.status).toBe('ok');
-	});
-
-	it('upgrades from the KV-held key to an operator key without losing values', async () => {
-		const kv = createFakeKV();
-		const zeroEnv = platform(kv);
-		kv.data.set(
-			'ai_key:k1',
-			JSON.stringify({
-				id: 'k1',
-				apiKey: await sealSecret(zeroEnv, 'ai-key', 'k1', 'zero-env-secret-1')
-			})
-		);
-		const upgraded = platform(kv, { ENCRYPTION_KEY: OP_KEY });
-		const read = await readRecordWithSecret<any>(upgraded, 'ai_key:k1', spec);
-		expect(read?.record.apiKey).toBe('zero-env-secret-1');
-		// Now sealed with the operator key: it opens without the KV key present.
-		kv.data.delete(AUTO_KEY_KV_KEY);
-		const standalone = await readRecordWithSecret<any>(
-			platform(kv, { ENCRYPTION_KEY: OP_KEY }),
-			'ai_key:k1',
-			spec
-		);
-		expect(standalone?.record.apiKey).toBe('zero-env-secret-1');
 	});
 
 	it('rejects a sealed value copied from another record (AAD swap)', async () => {

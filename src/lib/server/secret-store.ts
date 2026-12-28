@@ -2,42 +2,32 @@
  * Where the encryption key comes from, and the helpers every secret-bearing KV
  * record goes through (AI provider keys, OAuth client secrets).
  *
- * Key sources, in order of preference:
- *  1. `ENCRYPTION_KEY` (Worker secret). KV alone then reveals nothing.
- *  2. A random key generated on first save and kept in KV under
- *     `encryption_key:auto`. This keeps the zero-environment promise: values are
- *     encrypted from the first save. It is weaker, since whoever can read the KV
- *     namespace reads the key beside the ciphertext. It still stops casual
- *     exposure (a single value in a log, an export, a support paste) and the
- *     operator can upgrade at any time: set `ENCRYPTION_KEY` and the auto key is
- *     used as a "previous" key, so existing values open and are re-sealed on read.
+ * The only key source is `ENCRYPTION_KEY` (a secret). Without it, values are
+ * stored as they are. NebulaKit also generates a key and keeps it in KV; Guides
+ * does not, because KV is eventually consistent: two locations can each mint a
+ * key, one overwrites the other, and secrets sealed with the first are lost.
  *
  * A malformed `ENCRYPTION_KEY` is an error, never a reason to fall back to
- * plaintext or to a different key.
+ * plaintext.
  */
 import {
 	SecretBoxError,
 	createSecretBox,
-	generateEncryptionKey,
 	isSecretEnvelope,
-	parseEncryptionKey,
 	secretHint,
 	type SecretBox
 } from './secret-box';
 
-export const AUTO_KEY_KV_KEY = 'encryption_key:auto';
 export const AI_KEY_PURPOSE = 'ai-key';
 export const AUTH_CONFIG_PURPOSE = 'auth-config';
 
 export type SecretStatus = 'ok' | 'legacy' | 'undecryptable' | 'missing';
 
 export interface EncryptionStatus {
-	/** `operator`: ENCRYPTION_KEY set. `auto`: key held in KV. `none`: no key yet. */
-	mode: 'operator' | 'auto' | 'none';
+	/** `operator`: ENCRYPTION_KEY set. `none`: values are stored unsealed. */
+	mode: 'operator' | 'none';
 	previousKeys: number;
 }
-
-type Env = App.Platform['env'];
 
 function splitPrevious(raw: string | undefined): string[] {
 	return (raw ?? '')
@@ -46,56 +36,13 @@ function splitPrevious(raw: string | undefined): string[] {
 		.filter(Boolean);
 }
 
-function isUsableKey(value: string): boolean {
-	try {
-		parseEncryptionKey(value);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-async function readAutoKey(env: Env): Promise<string | null> {
-	const stored = await env.KV?.get(AUTO_KEY_KV_KEY);
-	return stored ? stored.trim() : null;
-}
-
-/**
- * The box for this deployment. `create` allows generating the KV-held key when
- * nothing is configured (writes); reads pass false so a read never mints a key.
- * Returns null only when there is no key and none may be created.
- */
-export async function getSecretBox(
-	platform: App.Platform | undefined,
-	options: { create: boolean }
-): Promise<SecretBox | null> {
+/** The box for this deployment, or null when `ENCRYPTION_KEY` is not set. */
+export async function getSecretBox(platform: App.Platform | undefined): Promise<SecretBox | null> {
 	const env = platform?.env;
 	if (!env) throw new SecretBoxError('invalid-key', 'Platform environment is not available.');
-
 	const operatorKey = env.ENCRYPTION_KEY?.trim();
-	const previous = splitPrevious(env.ENCRYPTION_KEY_PREVIOUS);
-	let autoKey = env.KV ? await readAutoKey(env) : null;
-
-	if (operatorKey) {
-		// The auto key, when one exists, stays acceptable so a deployment that
-		// started zero-env can upgrade without losing anything.
-		if (autoKey && !isUsableKey(autoKey)) {
-			console.error('Ignoring unreadable encryption_key:auto in KV; ENCRYPTION_KEY is in use.');
-			autoKey = null;
-		}
-		return createSecretBox(operatorKey, autoKey ? [...previous, autoKey] : previous);
-	}
-
-	if (!autoKey) {
-		if (!options.create) return null;
-		if (!env.KV) throw new SecretBoxError('invalid-key', 'KV storage not available.');
-		const generated = generateEncryptionKey();
-		await env.KV.put(AUTO_KEY_KV_KEY, generated);
-		// KV has no compare-and-set. Re-read so two racing first saves converge on
-		// whatever value won, and fall back to ours if the read has not caught up.
-		autoKey = (await readAutoKey(env)) ?? generated;
-	}
-	return createSecretBox(autoKey, previous);
+	if (!operatorKey) return null;
+	return createSecretBox(operatorKey, splitPrevious(env.ENCRYPTION_KEY_PREVIOUS));
 }
 
 export async function getEncryptionStatus(
@@ -103,20 +50,18 @@ export async function getEncryptionStatus(
 ): Promise<EncryptionStatus> {
 	const env = platform?.env;
 	const previousKeys = splitPrevious(env?.ENCRYPTION_KEY_PREVIOUS).length;
-	if (env?.ENCRYPTION_KEY?.trim()) return { mode: 'operator', previousKeys };
-	const auto = env?.KV ? await readAutoKey(env) : null;
-	return { mode: auto ? 'auto' : 'none', previousKeys };
+	return { mode: env?.ENCRYPTION_KEY?.trim() ? 'operator' : 'none', previousKeys };
 }
 
-/** Seal a new secret. Always uses the current key; mints the KV key if needed. */
+/** Seal a new secret with the current key. Returns it unchanged when there is no key. */
 export async function sealSecret(
 	platform: App.Platform | undefined,
 	purpose: string,
 	recordId: string,
 	plaintext: string
 ): Promise<string> {
-	const box = await getSecretBox(platform, { create: true });
-	return box!.seal(plaintext, purpose, recordId);
+	const box = await getSecretBox(platform);
+	return box ? box.seal(plaintext, purpose, recordId) : plaintext;
 }
 
 export interface RevealedSecret {
@@ -138,10 +83,14 @@ export async function revealSecret(
 	}
 	if (!isSecretEnvelope(stored)) {
 		// Saved by a version that predated encryption.
-		return { value: stored, status: 'legacy', rewrite: true };
+		return {
+			value: stored,
+			status: 'legacy',
+			rewrite: Boolean(platform?.env?.ENCRYPTION_KEY?.trim())
+		};
 	}
 	try {
-		const box = await getSecretBox(platform, { create: false });
+		const box = await getSecretBox(platform);
 		if (!box) throw new SecretBoxError('invalid-key', 'No encryption key is configured.');
 		const opened = await box.open(stored, purpose, recordId);
 		return { value: opened.plaintext, status: 'ok', rewrite: opened.rotated };
