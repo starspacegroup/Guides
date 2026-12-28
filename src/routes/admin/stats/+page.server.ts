@@ -6,7 +6,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 /** Days of counters kept. */
-export const STATS_RETENTION_DAYS = 400;
+const STATS_RETENTION_DAYS = 400;
 
 export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	const user = requireAdmin(locals);
