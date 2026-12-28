@@ -2,6 +2,18 @@ import { auditAround } from '$lib/server/audit';
 import { canonicalRedirect, httpsRedirect, withHostRobots } from '$lib/server/canonical-host';
 import { checkOrigin, crossSiteResponse, originInputFor } from '$lib/server/origin-guard';
 import { withSecurityHeaders } from '$lib/server/security-headers';
+import { recordPageViewBuffered } from '$lib/utils/page-view-buffer';
+import {
+	browserBucket,
+	deviceBucket,
+	languageBucket,
+	osBucket,
+	referrerHostFrom,
+	utcDay,
+	utcHour
+} from '$lib/utils/page-views';
+import { BOT_UA, classifyTraffic } from '$lib/utils/traffic-class';
+import { recordRequest } from '$lib/utils/usage';
 import { resolveOwnerStatus } from '$lib/utils/auth-identity';
 import { findValidSession } from '$lib/utils/db';
 import { decodeDatabaseSessionCookie } from '$lib/utils/session';
@@ -73,10 +85,123 @@ export const originGuardHandler: Handle = async ({ event, resolve }) => {
 /** One row per successful admin change. Before auth: it reads `locals.user` after the response. */
 export const auditHandler: Handle = ({ event, resolve }) => auditAround(event, resolve);
 
+const UNTRACKED_ROUTES = /^\/(admin|api|setup)(\/|$)/;
+
+/**
+ * Page-view stats: daily aggregate counters, admin-only
+ * surface, no PII stored — the User-Agent is inspected for bots and audience
+ * buckets, never kept.
+ *
+ * Deliberately narrow about what counts as a human page view: a matched route,
+ * GET, 200, HTML, not an admin/api/setup route. Bots are not dropped: each view is classed
+ * (src/lib/utils/traffic-class.ts) and only probably-real visitors get the detailed counters. Runs LAST in the
+ * sequence so `locals.user` is populated and `signed_in` is accurate.
+ *
+ * Exported for direct unit testing (sequence() needs Kit's request store).
+ */
+export const pageViewsHandler: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+
+	const routeId = event.route.id;
+	const db = event.platform?.env?.DB;
+	if (
+		db &&
+		routeId &&
+		event.request.method === 'GET' &&
+		response.status === 200 &&
+		(response.headers.get('content-type') ?? '').includes('text/html') &&
+		!UNTRACKED_ROUTES.test(routeId)
+	) {
+		// Audience buckets: headers are read transiently and mapped to a small
+		// fixed vocabulary; the raw UA/hints are never stored.
+		const headers = event.request.headers;
+		const ua = headers.get('user-agent');
+		const now = new Date();
+		const cf = event.platform?.cf as
+			{ verifiedBotCategory?: string; botManagement?: { score?: number } } | undefined;
+		const view = {
+			// Who it probably was. Bots and likely bots are counted by class only (see recordPageView).
+			trafficClass: classifyTraffic({
+				userAgent: ua,
+				acceptLanguage: headers.get('accept-language'),
+				secFetch: headers.get('sec-fetch-site') ?? headers.get('sec-fetch-mode'),
+				verifiedBotCategory: cf?.verifiedBotCategory ?? null,
+				botScore: cf?.botManagement?.score ?? null
+			}),
+			day: utcDay(now),
+			hour: utcHour(now),
+			pathKey: routeId,
+			signedIn: Boolean(event.locals.user),
+			contentId: event.locals.viewedContentId,
+			referrerHost: referrerHostFrom(headers.get('referer'), event.url.hostname) ?? undefined,
+			// Edge-provided country code only — no IP is read or stored.
+			country: event.platform?.cf?.country,
+			os: osBucket(headers.get('sec-ch-ua-platform'), ua),
+			browser: browserBucket(headers.get('sec-ch-ua'), ua),
+			device: deviceBucket(headers.get('sec-ch-ua-mobile'), ua),
+			language: languageBucket(headers.get('accept-language'))
+		};
+		// Fire-and-forget: a visitor never waits on a counter write, and a stats
+		// failure never breaks the page.
+		// Buffered (src/lib/utils/page-view-buffer.ts): counters are summed in memory and
+		// written as one upsert per counter per flush, so a busy day or a crawler burst does
+		// not spend the free-plan write allowance. A quiet site still writes every view.
+		const write = recordPageViewBuffered(db, view)?.catch(() => {});
+		if (write) {
+			if (event.platform?.context?.waitUntil) {
+				event.platform.context.waitUntil(write);
+			} else {
+				await write;
+			}
+		}
+	}
+
+	return response;
+};
+
+/**
+ * Platform usage: count EVERY Function invocation, which is what Cloudflare
+ * bills — a strictly larger set than pageViewsHandler records (that one is
+ * non-bot HTML GET 200s only). Bots, /api/* calls, redirects, 404s and non-GET
+ * all cost requests against the plan, and on the free plan the site stops
+ * serving once the daily allowance is gone.
+ *
+ * Counted in-process and flushed on a rate limit so the meter does not cost a
+ * D1 write per request. FIRST in the sequence so nothing that returns early
+ * goes uncounted.
+ *
+ * Exported for direct unit testing (sequence() needs Kit's request store).
+ */
+export const usageHandler: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+
+	const db = event.platform?.env?.DB;
+	if (db) {
+		const write = recordRequest(db, {
+			day: utcDay(new Date()),
+			notFound: response.status === 404,
+			bot: BOT_UA.test(event.request.headers.get('user-agent') ?? '')
+		});
+		// Only a due flush returns work; buffered requests cost nothing here.
+		if (write) {
+			const guarded = write.catch(() => {});
+			if (event.platform?.context?.waitUntil) {
+				event.platform.context.waitUntil(guarded);
+			} else {
+				await guarded;
+			}
+		}
+	}
+
+	return response;
+};
+
 export const handle = sequence(
 	securityHeadersHandler,
+	usageHandler,
 	canonicalHostHandler,
 	originGuardHandler,
 	auditHandler,
-	authHandler
+	authHandler,
+	pageViewsHandler
 );

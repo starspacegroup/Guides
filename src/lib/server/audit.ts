@@ -338,6 +338,16 @@ export const AUDIT_RULES: Record<string, AuditRule> = {
 		summary: 'Changed whether /reset is allowed',
 		body: ['disabled']
 	},
+	'POST /api/admin/settings/stats-token': {
+		action: 'settings.stats_token',
+		targetType: 'setting',
+		summary: 'Issued a new stats token'
+	},
+	'DELETE /api/admin/settings/stats-token': {
+		action: 'settings.stats_token',
+		targetType: 'setting',
+		summary: 'Revoked the stats token'
+	},
 	'POST /api/reset': {
 		action: 'site.reset',
 		targetType: 'site',

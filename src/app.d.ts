@@ -14,6 +14,8 @@ declare global {
 				isOwner: boolean;
 				isAdmin?: boolean;
 			};
+			/** Set by the guide page so the view is counted against that guide. */
+			viewedContentId?: string;
 		}
 		interface Platform {
 			env: {
@@ -38,6 +40,7 @@ declare global {
 			context: {
 				waitUntil(promise: Promise<unknown>): void;
 			};
+			cf?: { country?: string; verifiedBotCategory?: string; botManagement?: { score?: number } };
 			caches: CacheStorage & { default: Cache };
 		}
 	}

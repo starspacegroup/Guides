@@ -48,6 +48,12 @@
 				future interactions and improve your experience.
 			</p>
 
+			<h3>Visit Counts</h3>
+			<p>
+				We count page views ourselves, as daily totals: the page, the referring site, the country,
+				and the kind of browser and device. We set no cookie for this and store no IP address.
+			</p>
+
 			<h3>Technical Information</h3>
 			<p>
 				We automatically collect certain technical information, including your IP address, browser

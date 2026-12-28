@@ -3,6 +3,7 @@
 
 	const navItems = [
 		{ path: '/admin', label: 'Dashboard', icon: 'home' },
+		{ path: '/admin/stats', label: 'Stats', icon: 'document' },
 		{ path: '/admin/users', label: 'Users', icon: 'users' },
 		{ path: '/admin/auth-keys', label: 'Auth Keys', icon: 'key' },
 		{ path: '/admin/ai-keys', label: 'AI Keys', icon: 'sparkles' },
