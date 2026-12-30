@@ -87,7 +87,7 @@ function detectCodeLanguage(element: HTMLElement): string {
   }
 
   const className = codeElement?.className ?? '';
-  const languageMatch = className.match(/language-([a-z0-9_-]+)/i);
+  const languageMatch = className.match(/language-([a-z0-9_+#-]+)/i);
   return languageMatch?.[1] ?? '';
 }
 

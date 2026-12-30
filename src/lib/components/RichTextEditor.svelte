@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+	import { CODE_LANGUAGE_GROUPS } from '$lib/utils/codeBlocks';
 	import { onMount, tick } from 'svelte';
 
 	import { getMarkdownHeadings, renderMarkdownToHtml } from '$lib/utils/markdown';
@@ -21,7 +22,6 @@
 	type EditorTab = 'write' | 'markdown';
 	type MediaInsertMode = 'upload' | 'url';
 	type MobilePanel = 'tools' | 'media' | null;
-	type CodeLanguage = 'plaintext' | 'ts' | 'js' | 'python' | 'html' | 'css' | 'json' | 'sql' | 'bash';
 	type CompatibleMediaQueryList = MediaQueryList & {
 		addListener?: (listener: (event: MediaQueryListEvent) => void) => void;
 		removeListener?: (listener: (event: MediaQueryListEvent) => void) => void;
@@ -31,7 +31,7 @@
 	let editorElement: HTMLDivElement | null = null;
 	let languagePickerElement: HTMLSelectElement | null = null;
 	let fileInputElement: HTMLInputElement | null = null;
-	let codeLanguage: CodeLanguage = 'ts';
+	let codeLanguage = 'ts';
 	let isDesktopLayout =
 		typeof window !== 'undefined' && typeof window.matchMedia === 'function'
 			? window.matchMedia(DESKTOP_MEDIA_QUERY).matches
@@ -48,18 +48,6 @@
 	let isDropTarget = false;
 	let savedSelection: Range | null = null;
 	const editorInstanceId = `rich-text-editor-${++editorInstanceCount}`;
-
-	const codeLanguageOptions: { value: CodeLanguage; label: string }[] = [
-		{ value: 'plaintext', label: 'Plain text' },
-		{ value: 'ts', label: 'TypeScript' },
-		{ value: 'js', label: 'JavaScript' },
-		{ value: 'python', label: 'Python' },
-		{ value: 'html', label: 'HTML' },
-		{ value: 'css', label: 'CSS' },
-		{ value: 'json', label: 'JSON' },
-		{ value: 'sql', label: 'SQL' },
-		{ value: 'bash', label: 'Bash' }
-	];
 
 	$: previewHtml = renderMarkdownToHtml(value);
 	$: wordCount = value.trim() ? value.trim().split(/\s+/).filter(Boolean).length : 0;
@@ -252,7 +240,7 @@
 
 		focusEditor();
 		const selection = window.getSelection();
-		const nextLanguage = (languagePickerElement?.value || codeLanguage) as CodeLanguage;
+		const nextLanguage = languagePickerElement?.value || codeLanguage;
 		const selectedLanguage = nextLanguage && nextLanguage !== 'plaintext' ? nextLanguage : '';
 		const selectedText = selection?.toString() || 'const example = true;';
 		const pre = document.createElement('pre');
@@ -559,7 +547,7 @@
 	}
 
 	function handleLanguageChange(event: Event) {
-		codeLanguage = (event.currentTarget as HTMLSelectElement).value as CodeLanguage;
+		codeLanguage = (event.currentTarget as HTMLSelectElement).value;
 	}
 
 	function handleEditorKeydown(event: KeyboardEvent) {
@@ -724,8 +712,13 @@
 												bind:value={codeLanguage}
 												on:change={handleLanguageChange}
 											>
-												{#each codeLanguageOptions as option}
-													<option value={option.value}>{option.label}</option>
+												<option value="plaintext">Plain text</option>
+												{#each CODE_LANGUAGE_GROUPS as { group, options }}
+													<optgroup label={group}>
+														{#each options as option}
+															<option value={option.value}>{option.label}</option>
+														{/each}
+													</optgroup>
 												{/each}
 											</select>
 										</label>

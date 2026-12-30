@@ -832,6 +832,14 @@
 		color: var(--color-code-number);
 	}
 
+	.cms-content :global(.token.inserted) {
+		color: var(--color-code-string);
+	}
+
+	.cms-content :global(.token.deleted) {
+		color: color-mix(in srgb, var(--color-error) 55%, var(--color-code-text));
+	}
+
 	.cms-content :global(.token.comment) {
 		color: var(--color-code-comment);
 	}

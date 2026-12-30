@@ -23,7 +23,7 @@ describe('code block edge behavior', () => {
 		['bash', 'if true; then # comment\nfi', 'token keyword'],
 		['sql', 'SELECT 1 -- comment', 'token comment'],
 		['json', '{"ready": true, "count": 2}', 'token number'],
-		['unknown', '<>&"\'', '&lt;&gt;&amp;&quot;&#<span class="token number">39</span>;']
+		['unknown', '<>&"\'', '&lt;&gt;&amp;&quot;&#39;']
 	])('highlights %s source safely', (language, source, expected) => {
 		expect(highlightCodeToHtml(source, language)).toContain(expected);
 	});

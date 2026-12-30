@@ -1,3 +1,7 @@
+import { LANGUAGES, resolveLanguage, type CodeLanguageDefinition } from './codeLanguages';
+
+export { CODE_LANGUAGE_GROUPS } from './codeLanguages';
+
 function escapeHtml(value: string): string {
 	return value
 		.replaceAll('&', '&amp;')
@@ -7,128 +11,163 @@ function escapeHtml(value: string): string {
 		.replaceAll("'", '&#39;');
 }
 
-const LANGUAGE_LABELS: Record<string, string> = {
-	plaintext: 'Code',
-	ts: 'TypeScript',
-	tsx: 'TSX',
-	js: 'JavaScript',
-	jsx: 'JSX',
-	python: 'Python',
-	html: 'HTML',
-	svelte: 'Svelte',
-	css: 'CSS',
-	json: 'JSON',
-	sql: 'SQL',
-	bash: 'Bash',
-	sh: 'Shell'
-};
-
-const LANGUAGE_KEYWORDS: Record<string, string[]> = {
-	ts: ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'type', 'interface', 'import', 'from', 'export', 'async', 'await', 'new', 'extends'],
-	tsx: ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'type', 'interface', 'import', 'from', 'export', 'async', 'await', 'new', 'extends'],
-	js: ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'import', 'from', 'export', 'async', 'await', 'new'],
-	jsx: ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'import', 'from', 'export', 'async', 'await', 'new'],
-	python: ['def', 'return', 'if', 'else', 'elif', 'class', 'import', 'from', 'for', 'while', 'try', 'except', 'with', 'as'],
-	css: ['display', 'position', 'background', 'color', 'border', 'padding', 'margin', 'grid', 'flex'],
-	sql: ['select', 'from', 'where', 'insert', 'into', 'update', 'set', 'delete', 'join', 'order', 'group', 'by'],
-	bash: ['if', 'then', 'else', 'fi', 'for', 'do', 'done', 'case', 'esac', 'function'],
-	sh: ['if', 'then', 'else', 'fi', 'for', 'do', 'done', 'case', 'esac', 'function'],
-	json: [],
-	html: [],
-	svelte: ['const', 'let', 'function', 'if', 'else', 'import', 'from', 'export']
-};
-
-function normalizeLanguage(language?: string | null): string {
-	return language?.trim().toLowerCase() ?? '';
-}
-
 function getLanguageLabel(language?: string | null): string {
-	const key = normalizeLanguage(language);
-	return LANGUAGE_LABELS[key] ?? (key ? key.toUpperCase() : 'Code');
+	const id = resolveLanguage(language);
+	if (id) return id === 'plaintext' ? 'Code' : LANGUAGES[id].label;
+	const name = language?.trim() ?? '';
+	return name ? name.toUpperCase() : 'Code';
 }
 
-function getKeywordPattern(language: string): RegExp | null {
-	const keywords = LANGUAGE_KEYWORDS[language] ?? [];
-	if (keywords.length === 0) {
-		return null;
+const span = (type: string, text: string): string =>
+	`<span class="token ${type}">${escapeHtml(text)}</span>`;
+
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+interface Lexer {
+	pattern: RegExp;
+	keywords: Set<string>;
+	literals: Set<string>;
+}
+
+function stringPattern(delimiter: string, definition: CodeLanguageDefinition): string {
+	if (delimiter === 'char') return "'(?:\\\\[^'\\n]+|[^'\\\\\\n])'";
+	if (delimiter.length === 3) return `${delimiter}[\\s\\S]*?${delimiter}`;
+	const newline = delimiter === '`' || definition.multilineStrings ? '' : '\\n';
+	const apostrophe = definition.apostrophes ? '(?<![\\p{L}\\p{N}])' : '';
+	return `${apostrophe}${delimiter}(?:\\\\[\\s\\S]|[^${delimiter}\\\\${newline}])*${delimiter}`;
+}
+
+const lexers = new Map<CodeLanguageDefinition, Lexer>();
+
+/** One regex per language, read left to right, so a comment inside a string stays a string. */
+function getLexer(definition: CodeLanguageDefinition): Lexer {
+	const cached = lexers.get(definition);
+	if (cached) return cached;
+
+	const comments = [
+		...(definition.blockComments ?? []).map(
+			([open, close]) => `${escapeRegex(open)}[\\s\\S]*?(?:${escapeRegex(close)}|$(?![\\s\\S]))`
+		),
+		...(definition.lineComments ?? []).map((start) => {
+			// `$#` in a shell and `https://` in a page are not comments.
+			const guard =
+				start === '#' && definition.spacedHash ? '(?<![^\\s])' : start === '//' ? '(?<!:)' : '';
+			return `${guard}${escapeRegex(start)}[^\\n]*`;
+		})
+	];
+	const strings = (definition.strings ?? []).map((quote) => stringPattern(quote, definition));
+	const wordTail = definition.hyphenated ? '[\\p{L}\\p{N}_$-]*' : '[\\p{L}\\p{N}_$]*';
+	const parts = [
+		comments.length ? `(?<comment>${comments.join('|')})` : '',
+		strings.length ? `(?<string>${strings.join('|')})` : '',
+		`(?<word>[\\p{L}_$]${wordTail})`,
+		'(?<number>\\p{N}+(?:\\.\\p{N}+)?(?![\\p{L}\\p{N}_$]))'
+	];
+
+	const words = (list = '') =>
+		new Set((definition.ignoreCase ? list.toLowerCase() : list).split(' ').filter(Boolean));
+	const lexer = {
+		pattern: new RegExp(parts.filter(Boolean).join('|'), 'gu'),
+		keywords: words(definition.keywords),
+		literals: words(definition.literals)
+	};
+	lexers.set(definition, lexer);
+	return lexer;
+}
+
+/** Wraps each match of `pattern` with `render`, and passes the text between to `rest`. */
+function scan(
+	code: string,
+	pattern: RegExp,
+	render: (match: RegExpMatchArray) => string,
+	rest: (text: string) => string = escapeHtml
+): string {
+	let html = '';
+	let last = 0;
+	for (const match of code.matchAll(pattern)) {
+		html += rest(code.slice(last, match.index)) + render(match);
+		last = match.index + match[0].length;
 	}
-
-	return new RegExp(`\\b(?:${keywords.join('|')})\\b`, language === 'sql' ? 'gi' : 'g');
+	return html + rest(code.slice(last));
 }
 
-function highlightMarkup(code: string): string {
-	return code.replace(
-		/(&lt;\/?)([A-Za-z][\w:-]*)([\s\S]*?)(\/?&gt;)/g,
-		(_, open, tagName, attributes, close) => {
-			const highlightedAttributes = attributes.replace(
-				/([A-Za-z_:][-A-Za-z0-9_:.]*)(=)(&quot;[\s\S]*?&quot;|&#39;[\s\S]*?&#39;|\{[^}]+\})?/g,
-				(_attributeMatch: string, name: string, equals: string, value?: string) => {
-					const highlightedValue = value
-						? `<span class="token string">${value}</span>`
-						: '';
-					return `<span class="token attr-name">${name}</span>${equals}${highlightedValue}`;
-				}
-			);
+function highlightSource(code: string, definition: CodeLanguageDefinition): string {
+	const { pattern, keywords, literals } = getLexer(definition);
+	return scan(code, pattern, (match) => {
+		const text = match[0];
+		const groups = match.groups ?? {};
+		if (groups.comment !== undefined) return span('comment', text);
+		if (groups.string !== undefined) return span('string', text);
+		if (groups.number !== undefined) return span('number', text);
+		const word = definition.ignoreCase ? text.toLowerCase() : text;
+		if (keywords.has(word)) return span('keyword', text);
+		if (literals.has(word)) return span('boolean', text);
+		return escapeHtml(text);
+	});
+}
 
-			return `<span class="token punctuation">${open}</span><span class="token tag">${tagName}</span>${highlightedAttributes}<span class="token punctuation">${close}</span>`;
-		}
+// A comment, or a tag. An opening tag cannot follow a word, so `Array<string>` is not one.
+const MARKUP =
+	/(<!--[\s\S]*?(?:-->|$))|(<\/|(?<![\w$])<)([A-Za-z][\w:.-]*)((?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}|[^<>"'{}])*)>/g;
+const ATTRIBUTE =
+	/([A-Za-z_:@#][-\w:.|]*)(?:(=)("[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}))?/g;
+
+function highlightMarkup(code: string, definition: CodeLanguageDefinition): string {
+	return scan(
+		code,
+		MARKUP,
+		([text, comment, open, tagName, attributes]) => {
+			if (comment) return span('comment', text);
+			const selfClosing = attributes.endsWith('/');
+			const body = selfClosing ? attributes.slice(0, -1) : attributes;
+			const highlighted = scan(body, ATTRIBUTE, ([, name, equals, value]) =>
+				equals
+					? `${span('attr-name', name)}=${span('string', value)}`
+					: span('attr-name', name)
+			);
+			return (
+				span('punctuation', open) +
+				span('tag', tagName) +
+				highlighted +
+				span('punctuation', selfClosing ? '/>' : '>')
+			);
+		},
+		(text) => highlightSource(text, definition)
 	);
 }
+
+function highlightDiff(code: string): string {
+	return code
+		.split('\n')
+		.map((line) => {
+			if (/^(@@|diff |index |\+\+\+ |--- )/.test(line)) return span('comment', line);
+			if (line.startsWith('+')) return span('inserted', line);
+			if (line.startsWith('-')) return span('deleted', line);
+			return escapeHtml(line);
+		})
+		.join('\n');
+}
+
+const MARKDOWN = /(<!--[\s\S]*?-->)|(^```[\s\S]*?^```|`[^`\n]*`)|(^#{1,6} [^\n]*)/gm;
 
 export function highlightCodeToHtml(code: string, language?: string | null): string {
-	const normalizedLanguage = normalizeLanguage(language);
-	const placeholderSegments: string[] = [];
-	const stash = (segment: string): string => {
-		const token = `@@CODETOKEN${placeholderSegments.length}@@`;
-		placeholderSegments.push(segment);
-		return token;
-	};
-	const restore = (value: string): string =>
-		placeholderSegments.reduce(
-			(output, segment, index) => output.replaceAll(`@@CODETOKEN${index}@@`, segment),
-			value
-		);
+	const id = resolveLanguage(language);
+	const definition = id ? LANGUAGES[id] : undefined;
 
-	let html = escapeHtml(code);
-
-	if (normalizedLanguage === 'html' || normalizedLanguage === 'svelte') {
-		html = highlightMarkup(html);
+	switch (definition ? (definition.mode ?? 'code') : 'plain') {
+		case 'markup':
+			return highlightMarkup(code, definition!);
+		case 'diff':
+			return highlightDiff(code);
+		case 'markdown':
+			return scan(code, MARKDOWN, ([text, comment, fence]) =>
+				span(comment ? 'comment' : fence ? 'string' : 'keyword', text)
+			);
+		case 'code':
+			return highlightSource(code, definition!);
+		default:
+			return escapeHtml(code);
 	}
-
-	html = html.replace(/(&quot;[\s\S]*?&quot;|&#39;[\s\S]*?&#39;|`(?:\\.|[^`])*?`)/g, (match) =>
-		stash(`<span class="token string">${match}</span>`)
-	);
-
-	if (normalizedLanguage === 'ts' || normalizedLanguage === 'tsx' || normalizedLanguage === 'js' || normalizedLanguage === 'jsx' || normalizedLanguage === 'css' || normalizedLanguage === 'svelte') {
-		html = html.replace(/(\/\*[\s\S]*?\*\/|\/\/[^\n]*)/g, (match) =>
-			stash(`<span class="token comment">${match}</span>`)
-		);
-	}
-
-	if (normalizedLanguage === 'python' || normalizedLanguage === 'bash' || normalizedLanguage === 'sh') {
-		html = html.replace(/(^|\s)(#[^\n]*)/gm, (_, prefix, comment) =>
-			`${prefix}${stash(`<span class="token comment">${comment}</span>`)}`
-		);
-	}
-
-	if (normalizedLanguage === 'sql') {
-		html = html.replace(/(--[^\n]*)/g, (match) => stash(`<span class="token comment">${match}</span>`));
-	}
-
-	const keywordPattern = getKeywordPattern(normalizedLanguage);
-	if (keywordPattern) {
-		html = html.replace(keywordPattern, (match) => stash(`<span class="token keyword">${match}</span>`));
-	}
-
-	html = html.replace(/\b(?:true|false|null|undefined)\b/g, (match) =>
-		stash(`<span class="token boolean">${match}</span>`)
-	);
-
-	html = html.replace(/\b\d+(?:\.\d+)?\b/g, (match) =>
-		stash(`<span class="token number">${match}</span>`)
-	);
-
-	return restore(html);
 }
 
 function getCodeLanguage(pre: HTMLElement, code: HTMLElement): string {

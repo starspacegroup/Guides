@@ -243,7 +243,7 @@ export function renderMarkdownToHtml(markdown: string | null | undefined): strin
       continue;
     }
 
-    const fenceMatch = trimmedLine.match(/^```([a-z0-9_-]+)?$/i);
+    const fenceMatch = trimmedLine.match(/^```([a-z0-9_+#-]+)?$/i);
     if (fenceMatch) {
       index += 1;
       const codeLines: string[] = [];
