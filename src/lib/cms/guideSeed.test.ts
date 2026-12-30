@@ -4,6 +4,7 @@ import {
 	buildSectionSql,
 	buildTagSql,
 	buildSeedMigration,
+	buildUpdateMigration,
 	estimateReadTime,
 	findSeededGuideKeys,
 	parseGuideFile,
@@ -190,3 +191,22 @@ describe('SQL builders', () => {
 		).toThrow(/cloudflare/);
 	});
 });
+
+describe('buildUpdateMigration', () => {
+	const guide = parseGuideFile('content/guides/cloudflare/03-bind-your-own-d1.md', source);
+
+	it('matches the old body, escaped, and writes only guides that changed', () => {
+		const { sql, guideCount } = buildUpdateMigration({
+			title: 'Fix',
+			updates: [
+				{ guide, previousBody: "it's old" },
+				{ guide, previousBody: guide.body }
+			]
+		});
+		expect(guideCount).toBe(1);
+		expect(sql.match(/UPDATE content_items/g)).toHaveLength(1);
+		expect(sql).toContain("AND json_extract(fields, '$.body') = 'it''s old';");
+		expect(findSeededGuideKeys([sql]).size).toBe(0);
+	});
+});
+

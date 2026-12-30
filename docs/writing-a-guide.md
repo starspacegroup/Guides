@@ -60,6 +60,17 @@ bun run db:migrate:local
 Include the new migration in your pull request. If another one took the same number first,
 delete yours, update your branch and run the command again. Never edit a generated migration.
 
+## Correct a guide that is already seeded
+
+Changing the file does not change the row. Write a migration for the guides you changed:
+
+```bash
+bun scripts/build-guide-seed.ts --update fix_my_guide cloudflare/my-guide
+```
+
+It replaces the body only where the row still holds the seeded text, so an edit made in the
+CMS stays.
+
 ## After the merge
 
 A maintainer runs `bun run db:migrate` to publish. A seeded guide is then a normal CMS page.
