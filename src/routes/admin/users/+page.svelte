@@ -695,16 +695,16 @@
 
 	/* The global `max-content` rule pushed the Actions column out of the card on a desktop. */
 	@media (min-width: 1025px) {
-		.users-table table {
+		:global(html[data-layout='wide']) .users-table table {
 			min-width: 0;
 		}
 
 		/* The note takes its own line, so it does not squeeze the name or widen the table. */
-		.user-cell {
+		:global(html[data-layout='wide']) .user-cell {
 			flex-wrap: wrap;
 		}
 
-		.own-account {
+		:global(html[data-layout='wide']) .own-account {
 			flex-basis: 100%;
 		}
 	}

@@ -188,6 +188,34 @@ async function capture(browser, session) {
 			}
 		}
 	}
+	// Before anyone answers, the question must cover no control.
+	for (const width of WIDTHS.filter((value) => value > 1024)) {
+		const context = await browser.newContext({ viewport: { width, height: 900 } });
+		await context.addCookies([{ name: 'session', value: session, url: BASE }]);
+		const page = await context.newPage();
+		for (const path of [...PUBLIC, ...ADMIN, '/chat']) {
+			await page.goto(BASE + path);
+			await page.waitForSelector('.layout-notice summary', { timeout: 15_000 });
+			const covered = await page.evaluate(() => {
+				const notice = document.querySelector('.layout-notice summary').getBoundingClientRect();
+				return [...document.querySelectorAll('a, button, input, textarea, select')]
+					.filter((node) => !node.closest('.layout-notice'))
+					.filter((node) => {
+						const box = node.getBoundingClientRect();
+						return (
+							box.width > 0 &&
+							box.left < notice.right &&
+							box.right > notice.left &&
+							box.top < notice.bottom &&
+							box.bottom > notice.top
+						);
+					})
+					.map((node) => node.textContent.trim() || node.getAttribute('aria-label') || node.tagName);
+			});
+			for (const name of covered) problems.push(`${path} ${width}: the notice covers ${name}`);
+		}
+		await context.close();
+	}
 	return { problems, count };
 }
 
