@@ -60,4 +60,11 @@ describe('contributor guides', () => {
 		expect(text).toContain('AGENTS.md');
 		expect(text.split('\n').length).toBeLessThan(30);
 	});
+
+	// Wrangler 4 applies to the local database unless told otherwise.
+	it('publishes and lists migrations on the remote database', () => {
+		expect(scripts['db:migrate']).toContain('--remote');
+		expect(scripts['db:migrate:list']).toContain('--remote');
+		expect(scripts['db:migrate:local']).toContain('--local');
+	});
 });
