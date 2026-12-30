@@ -647,11 +647,12 @@
 												</div>
 												{#each field.options as opt, oi}
 													<div class="field-option-row">
-														<input type="text" bind:value={opt.label} placeholder="Label" />
-														<input type="text" bind:value={opt.value} placeholder="Value" />
+														<input type="text" bind:value={opt.label} placeholder="Label" aria-label="Option {oi + 1} label" />
+														<input type="text" bind:value={opt.value} placeholder="Value" aria-label="Option {oi + 1} value" />
 														<button
 															class="btn-icon btn-icon-danger"
-															on:click={() => removeFieldOption(i, oi)}>&times;</button
+															aria-label="Remove option {oi + 1}"
+														on:click={() => removeFieldOption(i, oi)}>&times;</button
 														>
 													</div>
 												{/each}

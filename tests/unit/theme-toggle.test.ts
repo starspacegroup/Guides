@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it } from 'vitest';
 import ThemeToggle from '../../src/lib/components/ThemeToggle.svelte';
@@ -58,13 +58,10 @@ describe('ThemeToggle', () => {
 	});
 
 	it('should display all three options in a horizontal layout', () => {
-		const { container } = render(ThemeToggle);
+		render(ThemeToggle);
 
-		const toggle = container.querySelector('.theme-toggle');
-		expect(toggle).toBeTruthy();
-
-		const buttons = container.querySelectorAll('.theme-option');
-		expect(buttons.length).toBe(3);
+		const toggle = screen.getByRole('group', { name: 'Theme selector' });
+		expect(within(toggle).getAllByRole('button')).toHaveLength(3);
 	});
 
 	it('should show light theme icon in the first position', () => {
@@ -89,20 +86,20 @@ describe('ThemeToggle', () => {
 	});
 
 	it('should update active state when theme changes externally', async () => {
-		const { container } = render(ThemeToggle);
+		render(ThemeToggle);
 
 		// Initially system
 		themePreference.set('system');
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
-		let systemButton = container.querySelector('[aria-label="System theme"]');
-		expect(systemButton?.classList.contains('active')).toBe(true);
+		let systemButton = screen.getByRole('button', { name: 'System theme' });
+		expect(systemButton.classList.contains('active')).toBe(true);
 
 		// Change to dark
 		themePreference.set('dark');
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
-		let darkButton = container.querySelector('[aria-label="Dark theme"]');
-		expect(darkButton?.classList.contains('active')).toBe(true);
+		let darkButton = screen.getByRole('button', { name: 'Dark theme' });
+		expect(darkButton.classList.contains('active')).toBe(true);
 	});
 });

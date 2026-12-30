@@ -4,9 +4,6 @@ import { themePreference } from '../../src/lib/stores/theme';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CommandPalette from '../../src/lib/components/CommandPalette.svelte';
 
-vi.mock('svelte', async () => ({
-	...(await vi.importActual<object>('../../node_modules/svelte/src/runtime/index.js'))
-}));
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
@@ -35,7 +32,7 @@ async function setup(props: Record<string, unknown> = {}) {
 	const view = render(CommandPalette, { props: { show: false, guideCollections, ...props } });
 	await tick();
 	const palette = () => view.container.querySelector('[data-command-palette]');
-	const input = () => view.container.querySelector('input') as HTMLInputElement;
+	const input = () => view.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 	const labels = () =>
 		[...view.container.querySelectorAll('[role="option"] .command-label')].map((el) =>
 			el.textContent!.replace('✓ Active', '').trim()

@@ -17,6 +17,22 @@ vi.mock('$app/stores', () => ({
 	updated: { check: () => Promise.resolve(false), subscribe: writable(false).subscribe }
 }));
 
+// The client build of $app/navigation patches `history` and needs a running router, so it is
+// replaced here. Individual test files can override this with their own vi.mock.
+vi.mock('$app/navigation', () => ({
+	goto: vi.fn(async () => {}),
+	invalidate: vi.fn(async () => {}),
+	invalidateAll: vi.fn(async () => {}),
+	beforeNavigate: vi.fn(),
+	afterNavigate: vi.fn(),
+	onNavigate: vi.fn(),
+	replaceState: vi.fn(),
+	pushState: vi.fn(),
+	preloadData: vi.fn(async () => {}),
+	preloadCode: vi.fn(async () => {}),
+	disableScrollHandling: vi.fn()
+}));
+
 // Cleanup after each test
 afterEach(() => {
 	cleanup();

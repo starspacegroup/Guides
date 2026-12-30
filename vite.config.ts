@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	plugins: [sveltekit()],
+	// Component tests must run Svelte's client build, or onMount never runs.
+	resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
 	server: {
 		// Allow the dev Cloudflare tunnel (dev-guides-<hash>.starspace.group) through
 		// Vite's dev-server host check; without this the tunnel 403s at the origin.

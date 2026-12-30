@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AIKeysPage from '../../src/routes/admin/ai-keys/+page.svelte';
 
 const mockFetch = vi.fn();
-(globalThis as any).fetch = mockFetch;
+// The page loads the model list when it mounts. That request is answered apart, so it does not
+// consume the response a test queued for the call it is about.
+(globalThis as any).fetch = (...args: unknown[]) =>
+	args[0] === '/api/admin/ai-keys/models'
+		? Promise.resolve(new Response('{"chatModels":[],"voiceModels":[]}'))
+		: mockFetch(...args);
 
 const mockUser = {
 	id: '1',

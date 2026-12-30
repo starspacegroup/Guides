@@ -7,10 +7,6 @@ const kit = vi.hoisted(() => ({
 	isNew: false,
 	navigate: null as null | ((n: unknown) => void)
 }));
-// Tests resolve Svelte's server build, where onMount never runs. Use the browser one here.
-vi.mock('svelte', async () => ({
-	...(await vi.importActual<object>('../../../node_modules/svelte/src/runtime/index.js'))
-}));
 vi.mock('$app/navigation', () => ({
 	beforeNavigate: (fn: (n: unknown) => void) => (kit.navigate = fn)
 }));

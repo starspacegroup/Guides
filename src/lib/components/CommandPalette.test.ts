@@ -1,5 +1,5 @@
 import { systemTheme, themePreference } from '$lib/stores/theme';
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CommandPalette from './CommandPalette.svelte';
@@ -56,22 +56,22 @@ describe('CommandPalette', () => {
 	});
 
 	it('should display search input with AI prompt when providers are available', () => {
-		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 		expect(input).toBeTruthy();
 		expect(input.placeholder).toBe('Search commands or ask AI anything...');
 	});
 
 	it('should display search input without AI prompt when providers are not available', () => {
-		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: false } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true, hasAIProviders: false } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 		expect(input).toBeTruthy();
 		expect(input.placeholder).toBe('Search/Commands');
 	});
 
 	it('should display all commands by default', () => {
-		const { container } = render(CommandPalette, { props: { show: true, guideCollections } });
-		const commands = container.querySelectorAll('.command');
+		render(CommandPalette, { props: { show: true, guideCollections } });
+		const commands = screen.getAllByRole('option');
 		expect(commands.length).toBeGreaterThan(0);
 	});
 
@@ -105,12 +105,12 @@ describe('CommandPalette', () => {
 	});
 
 	it('should filter commands based on search query', async () => {
-		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		await fireEvent.input(input, { target: { value: 'chat' } });
 
-		const commands = container.querySelectorAll('.command');
+		const commands = screen.getAllByRole('option');
 		expect(commands.length).toBeGreaterThan(0);
 
 		const labels = Array.from(commands).map((cmd) =>
@@ -121,14 +121,14 @@ describe('CommandPalette', () => {
 	});
 
 	it('should match commands when the query omits spaces and punctuation', async () => {
-		const { container } = render(CommandPalette, {
+		render(CommandPalette, {
 			props: { show: true, hasAIProviders: true, guideCollections }
 		});
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		await fireEvent.input(input, { target: { value: 'signin' } });
 
-		let labels = Array.from(container.querySelectorAll('.command')).map((cmd) =>
+		let labels = screen.getAllByRole('option').map((cmd) =>
 			cmd.querySelector('.command-label')?.textContent?.toLowerCase()
 		);
 
@@ -136,7 +136,7 @@ describe('CommandPalette', () => {
 
 		await fireEvent.input(input, { target: { value: 'commandpalette' } });
 
-		labels = Array.from(container.querySelectorAll('.command')).map((cmd) =>
+		labels = screen.getAllByRole('option').map((cmd) =>
 			cmd.querySelector('.command-label')?.textContent?.toLowerCase()
 		);
 
@@ -144,14 +144,14 @@ describe('CommandPalette', () => {
 	});
 
 	it('should match guide commands by url slug terms', async () => {
-		const { container } = render(CommandPalette, {
+		render(CommandPalette, {
 			props: { show: true, hasAIProviders: true, guideCollections }
 		});
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		await fireEvent.input(input, { target: { value: 'toggle' } });
 
-		const labels = Array.from(container.querySelectorAll('.command')).map((cmd) =>
+		const labels = screen.getAllByRole('option').map((cmd) =>
 			cmd.querySelector('.command-label')?.textContent?.trim()
 		);
 
@@ -170,20 +170,20 @@ describe('CommandPalette', () => {
 	});
 
 	it('should highlight selected command', () => {
-		const { container } = render(CommandPalette, { props: { show: true } });
-		const commands = container.querySelectorAll('.command');
+		render(CommandPalette, { props: { show: true } });
+		const commands = screen.getAllByRole('option');
 
 		// First command should be selected by default
 		expect(commands[0].classList.contains('selected')).toBe(true);
 	});
 
 	it('should navigate with arrow keys', async () => {
-		const { container } = render(CommandPalette, { props: { show: true } });
+		render(CommandPalette, { props: { show: true } });
 
 		// Simulate arrow down
 		await fireEvent.keyDown(window, { key: 'ArrowDown' });
 
-		const commands = container.querySelectorAll('.command');
+		const commands = screen.getAllByRole('option');
 		expect(commands[1].classList.contains('selected')).toBe(true);
 
 		// Simulate arrow up
@@ -250,7 +250,7 @@ describe('CommandPalette', () => {
 
 	it('should execute command on Enter key', async () => {
 		const { goto } = await import('$app/navigation');
-		const { container } = render(CommandPalette, { props: { show: true } });
+		render(CommandPalette, { props: { show: true } });
 
 		// Press Enter to execute first command
 		await fireEvent.keyDown(window, { key: 'Enter' });
@@ -260,8 +260,8 @@ describe('CommandPalette', () => {
 
 	it('should execute command on click', async () => {
 		const { goto } = await import('$app/navigation');
-		const { container } = render(CommandPalette, { props: { show: true } });
-		const firstCommand = container.querySelector('.command') as HTMLElement;
+		render(CommandPalette, { props: { show: true } });
+		const firstCommand = screen.getAllByRole('option')[0];
 
 		await fireEvent.click(firstCommand);
 
@@ -269,8 +269,8 @@ describe('CommandPalette', () => {
 	});
 
 	it('should update selected index on mouse enter', async () => {
-		const { container } = render(CommandPalette, { props: { show: true } });
-		const commands = container.querySelectorAll('.command');
+		render(CommandPalette, { props: { show: true } });
+		const commands = screen.getAllByRole('option');
 
 		// Hover over second command
 		await fireEvent.mouseEnter(commands[1]);
@@ -279,8 +279,8 @@ describe('CommandPalette', () => {
 	});
 
 	it('should focus search input when shown', () => {
-		const { container } = render(CommandPalette, { props: { show: true } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		// Note: focus() is called but jsdom doesn't fully support it
 		// In real browser, this would work
@@ -304,8 +304,8 @@ describe('CommandPalette', () => {
 
 	it('should send query to AI chat when Enter is pressed with no matching commands and AI is enabled', async () => {
 		const { goto } = await import('$app/navigation');
-		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		// Type a query that doesn't match any commands
 		input.value = 'explain quantum physics';
@@ -313,7 +313,9 @@ describe('CommandPalette', () => {
 		await new Promise((resolve) => setTimeout(resolve, 100));
 
 		// Verify no commands are shown (only AI chat fallback)
-		const commands = container.querySelectorAll('.command:not(.ai-chat-fallback)');
+		const commands = screen
+			.queryAllByRole('option')
+			.filter((option) => !option.textContent?.includes('Ask AI:'));
 		expect(commands.length).toBe(0);
 
 		// Press Enter
@@ -326,8 +328,8 @@ describe('CommandPalette', () => {
 	it('should not send query to AI chat when Enter is pressed with no matching commands and AI is disabled', async () => {
 		const { goto } = await import('$app/navigation');
 		vi.clearAllMocks();
-		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: false } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true, hasAIProviders: false } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		// Type a query that doesn't match any commands
 		input.value = 'explain quantum physics';
@@ -343,8 +345,8 @@ describe('CommandPalette', () => {
 
 	it('should send query to AI chat when clicking the no-results option and AI is enabled', async () => {
 		const { goto } = await import('$app/navigation');
-		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		// Type a query that doesn't match any commands
 		input.value = 'write a poem';
@@ -352,7 +354,7 @@ describe('CommandPalette', () => {
 		await new Promise((resolve) => setTimeout(resolve, 100));
 
 		// Find and click the AI chat fallback button
-		const aiChatButton = container.querySelector('.ai-chat-fallback') as HTMLElement;
+		const aiChatButton = screen.getByRole('option', { name: /Ask AI:/ });
 		expect(aiChatButton).toBeTruthy();
 
 		await fireEvent.click(aiChatButton);
@@ -363,7 +365,7 @@ describe('CommandPalette', () => {
 
 	it('should not show AI chat fallback when AI is disabled', async () => {
 		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: false } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		// Type a query that doesn't match any commands
 		input.value = 'write a poem';
@@ -371,7 +373,7 @@ describe('CommandPalette', () => {
 		await new Promise((resolve) => setTimeout(resolve, 100));
 
 		// AI chat fallback button should not exist
-		const aiChatButton = container.querySelector('.ai-chat-fallback');
+		const aiChatButton = screen.queryByRole('option', { name: /Ask AI:/ });
 		expect(aiChatButton).toBeNull();
 
 		// Should show generic no-results message (trim whitespace from textContent)
@@ -382,7 +384,7 @@ describe('CommandPalette', () => {
 	it('should not send empty query to AI chat', async () => {
 		const { goto } = await import('$app/navigation');
 		vi.clearAllMocks(); // Clear previous calls
-		const { container } = render(CommandPalette, { props: { show: true } });
+		render(CommandPalette, { props: { show: true } });
 
 		// Press Enter with empty query - should execute the first command instead
 		await fireEvent.keyDown(window, { key: 'Enter' });
@@ -394,8 +396,8 @@ describe('CommandPalette', () => {
 
 	it('should trim whitespace from query before sending to AI chat', async () => {
 		const { goto } = await import('$app/navigation');
-		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = container.querySelector('.search-input') as HTMLInputElement;
+		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
+		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 		// Type a query with whitespace
 		input.value = '  hello world  ';
@@ -423,9 +425,9 @@ describe('CommandPalette', () => {
 
 		it('should show active badge on current theme preference', () => {
 			themePreference.set('light');
-			const { container } = render(CommandPalette, { props: { show: true } });
+			render(CommandPalette, { props: { show: true } });
 
-			const commands = Array.from(container.querySelectorAll('.command'));
+			const commands = screen.getAllByRole('option');
 			const lightCommand = commands.find((cmd) =>
 				cmd.querySelector('.command-label')?.textContent?.includes('Light Theme')
 			);
@@ -435,9 +437,9 @@ describe('CommandPalette', () => {
 
 		it('should show system preset indicator in theme description', () => {
 			systemTheme.set('dark');
-			const { container } = render(CommandPalette, { props: { show: true } });
+			render(CommandPalette, { props: { show: true } });
 
-			const commands = Array.from(container.querySelectorAll('.command'));
+			const commands = screen.getAllByRole('option');
 			const darkCommand = commands.find((cmd) =>
 				cmd.querySelector('.command-label')?.textContent?.includes('Dark Theme')
 			);
@@ -448,9 +450,9 @@ describe('CommandPalette', () => {
 		});
 
 		it('should switch to light theme when light command is executed', async () => {
-			const { container, component } = render(CommandPalette, { props: { show: true } });
+			const { component } = render(CommandPalette, { props: { show: true } });
 
-			const commands = Array.from(container.querySelectorAll('.command'));
+			const commands = screen.getAllByRole('option');
 			const lightCommand = commands.find((cmd) =>
 				cmd.querySelector('.command-label')?.textContent?.includes('Light Theme')
 			) as HTMLElement;
@@ -462,9 +464,9 @@ describe('CommandPalette', () => {
 		});
 
 		it('should switch to dark theme when dark command is executed', async () => {
-			const { container, component } = render(CommandPalette, { props: { show: true } });
+			const { component } = render(CommandPalette, { props: { show: true } });
 
-			const commands = Array.from(container.querySelectorAll('.command'));
+			const commands = screen.getAllByRole('option');
 			const darkCommand = commands.find((cmd) =>
 				cmd.querySelector('.command-label')?.textContent?.includes('Dark Theme')
 			) as HTMLElement;
@@ -477,9 +479,9 @@ describe('CommandPalette', () => {
 
 		it('should switch to system theme when system command is executed', async () => {
 			themePreference.set('light');
-			const { container, component } = render(CommandPalette, { props: { show: true } });
+			const { component } = render(CommandPalette, { props: { show: true } });
 
-			const commands = Array.from(container.querySelectorAll('.command'));
+			const commands = screen.getAllByRole('option');
 			const systemCommand = commands.find((cmd) =>
 				cmd.querySelector('.command-label')?.textContent?.includes('System Theme')
 			) as HTMLElement;
@@ -491,9 +493,9 @@ describe('CommandPalette', () => {
 		});
 
 		it('should have preview handlers on theme commands', () => {
-			const { container } = render(CommandPalette, { props: { show: true } });
+			render(CommandPalette, { props: { show: true } });
 
-			const commands = Array.from(container.querySelectorAll('.command'));
+			const commands = screen.getAllByRole('option');
 			const themeCommands = commands.filter((cmd) => {
 				const label = cmd.querySelector('.command-label')?.textContent;
 				return (
@@ -514,12 +516,12 @@ describe('CommandPalette', () => {
 		});
 
 		it('should filter theme commands by search query', async () => {
-			const { container } = render(CommandPalette, { props: { show: true } });
-			const input = container.querySelector('.search-input') as HTMLInputElement;
+			render(CommandPalette, { props: { show: true } });
+			const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
 
 			await fireEvent.input(input, { target: { value: 'light' } });
 
-			const visibleCommands = container.querySelectorAll('.command');
+			const visibleCommands = screen.getAllByRole('option');
 			const labels = Array.from(visibleCommands).map(
 				(cmd) => cmd.querySelector('.command-label')?.textContent
 			);

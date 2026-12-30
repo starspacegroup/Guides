@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, render, screen } from '@testing-library/svelte';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { get } from 'svelte/store';
@@ -73,9 +73,8 @@ describe('theme toggle button', () => {
 		const Switcher = (await import('../../src/lib/components/ThemeSwitcher.svelte')).default;
 		const theme = await import('../../src/lib/stores/theme');
 		theme.themePreference.set('dark');
-		const { container } = render(Switcher, { props: { simpleToggle: true } });
-		const button = container.querySelector('button')!;
-		expect(button.getAttribute('aria-label')).toBe('Switch to light theme');
+		render(Switcher, { props: { simpleToggle: true } });
+		const button = screen.getByRole('button', { name: 'Switch to light theme' });
 		expect(button.querySelector('.icon-to-dark')).toBeTruthy();
 		expect(button.querySelector('.icon-to-light')).toBeTruthy();
 	});

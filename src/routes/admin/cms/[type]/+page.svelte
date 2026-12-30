@@ -637,6 +637,7 @@
 					type="text"
 					bind:value={newTagName}
 					placeholder="New tag name..."
+					aria-label="New tag name"
 					on:keydown={(e) => e.key === 'Enter' && createTag()}
 				/>
 				<button class="btn btn-primary btn-sm" on:click={createTag}>Add</button>
@@ -666,10 +667,11 @@
 				type="text"
 				class="search-input"
 				placeholder="Search {contentType.name.toLowerCase()}..."
+				aria-label="Search {contentType.name.toLowerCase()}"
 				bind:value={searchQuery}
 				on:input={() => handleFilterChange(250)}
 			/>
-			<select class="status-filter" bind:value={statusFilter} on:change={handleStatusChange}>
+			<select class="status-filter" aria-label="Filter by status" bind:value={statusFilter} on:change={handleStatusChange}>
 				<option value="">All statuses</option>
 				<option value="draft">Draft</option>
 				<option value="published">Published</option>
@@ -848,17 +850,19 @@
 
 		<!-- Pagination -->
 		{#if totalPages > 1}
-			<div class="pagination">
+			<nav class="pagination" aria-label="Pagination">
 				{#each Array(totalPages) as _, i}
 					<a
 						href={pageHref(i + 1, statusFilter, searchQuery)}
 						class="pagination-btn"
 						class:active={currentPage === i + 1}
+						aria-label="Page {i + 1}"
+						aria-current={currentPage === i + 1 ? 'page' : undefined}
 					>
 						{i + 1}
 					</a>
 				{/each}
-			</div>
+			</nav>
 		{/if}
 	{/if}
 </div>

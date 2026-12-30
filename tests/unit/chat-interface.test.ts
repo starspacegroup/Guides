@@ -342,8 +342,7 @@ describe('ChatInterface Component', () => {
 			expect(sendButton).toBeTruthy();
 
 			// Send button should be inside textarea wrapper
-			const sendButtonInWrapper = textareaWrapper?.querySelector('.send-button-inline');
-			expect(sendButtonInWrapper).toBeTruthy();
+			expect(textareaWrapper).toContainElement(sendButton);
 		});
 		it('should have proper tooltips on action buttons', async () => {
 			const { default: ChatInterface } = await import('$lib/components/ChatInterface.svelte');

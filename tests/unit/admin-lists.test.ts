@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CmsList from '../../src/routes/admin/cms/[type]/+page.svelte';
@@ -43,7 +43,7 @@ describe('content list', () => {
 
 	it('puts search and status in the URL, encoded, back on page one', async () => {
 		const view = render(CmsList, { props: { data: data({ currentPage: 2 }) as any } });
-		const search = view.container.querySelector('.search-input')!;
+		const search = view.getByRole('textbox', { name: 'Search faqs' });
 		await fireEvent.input(search, { target: { value: 'a&b #1' } });
 		await vi.advanceTimersByTimeAsync(300);
 		expect(nav.goto).toHaveBeenLastCalledWith('/admin/cms/faq?search=a%26b+%231', {
@@ -51,7 +51,7 @@ describe('content list', () => {
 			keepFocus: true,
 			noScroll: true
 		});
-		const status = view.container.querySelector<HTMLSelectElement>('.status-filter')!;
+		const status = view.getByRole<HTMLSelectElement>('combobox', { name: 'Filter by status' });
 		status.querySelector<HTMLOptionElement>('[value="published"]')!.selected = true;
 		await fireEvent.change(status);
 		await vi.advanceTimersByTimeAsync(0);
@@ -62,7 +62,7 @@ describe('content list', () => {
 		const view = render(CmsList, {
 			props: { data: data({ filters: { status: 'draft', search: 'a&b' } }) as any }
 		});
-		expect(view.container.querySelectorAll('.pagination-btn')[1].getAttribute('href')).toBe(
+		expect(view.getByRole('link', { name: 'Page 2' }).getAttribute('href')).toBe(
 			'/admin/cms/faq?status=draft&search=a%26b&page=2'
 		);
 	});
@@ -76,10 +76,12 @@ describe('content list', () => {
 	it('offers a sign-in link when a save finds the session ended', async () => {
 		vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })));
 		const view = render(CmsList, { props: { data: data() as any } });
-		await fireEvent.click(view.container.querySelector('[title="Delete"]')!);
-		await fireEvent.click(view.container.querySelector('.modal-footer .btn-danger')!);
+		await fireEvent.click(view.getByRole('button', { name: 'Delete' }));
+		await fireEvent.click(within(view.getByRole('dialog', { name: 'Confirm deletion' })).getByRole('button', {
+				name: 'Delete'
+			}));
 		await vi.advanceTimersByTimeAsync(0);
-		const link = view.container.querySelector('.modal a[href="/auth/login"]');
+		const link = view.getByRole('link', { name: /sign in/i });
 		expect(link).toBeTruthy();
 		expect(link!.getAttribute('target')).toBe('_blank');
 	});
@@ -93,7 +95,7 @@ describe('user search', () => {
 			vi.fn((url: string) => new Promise<Response>((done) => (pending[url] = done)))
 		);
 		const view = render(Users, { props: { data: { users: [], user: { id: 'me' } } as any } });
-		const box = view.container.querySelector('#github-search')!;
+		const box = view.getByRole('textbox', { name: 'Invite GitHub User' });
 		const answer = (q: string, login: string) =>
 			pending[`/api/admin/users/search?q=${q}`](
 				new Response(JSON.stringify({ users: [{ id: 1, login, avatar_url: '' }] }))
