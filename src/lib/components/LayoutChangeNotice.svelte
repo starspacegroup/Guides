@@ -63,10 +63,20 @@
 		font-size: 0.875rem;
 	}
 
+	/* app.css draws every details and summary as a boxed section. This one is a button. */
+	details {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+
 	summary {
+		margin: 0;
 		display: flex;
 		align-items: center;
-		min-height: 2.75rem;
+		box-sizing: border-box;
+		height: 44px;
 		padding: 0 0.75rem;
 		border: 1px solid var(--color-primary);
 		border-radius: 0.375rem;

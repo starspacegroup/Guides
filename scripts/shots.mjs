@@ -214,8 +214,17 @@ async function capture(browser, session) {
 					.map((node) => node.textContent.trim() || node.getAttribute('aria-label') || node.tagName);
 			});
 			for (const name of covered) problems.push(`${path} ${width}: the notice covers ${name}`);
+			const outside = await page.evaluate(
+				() =>
+					document.querySelector('.layout-notice').getBoundingClientRect().bottom >
+					document.querySelector('nav').getBoundingClientRect().bottom
+			);
+			if (outside) problems.push(`${path} ${width}: the notice hangs below the top bar`);
 			await page.click('.layout-notice summary');
 			const panel = await page.locator('.layout-notice .panel').boundingBox();
+			await page.screenshot({
+				path: join(out, `notice-${path.slice(1).replaceAll('/', '_') || 'home'}-${width}.png`)
+			});
 			if (!panel || panel.x < 0 || panel.x + panel.width > width) {
 				problems.push(`${path} ${width}: the opened notice leaves the screen`);
 			}
