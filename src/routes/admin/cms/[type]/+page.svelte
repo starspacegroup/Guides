@@ -870,12 +870,7 @@
 <!-- Create/Edit Modal -->
 {#if showCreateModal || showEditModal}
 	<Dialog label="{showCreateModal ? 'Create' : 'Edit'} {contentType.name.replace(/s$/, '')}" onClose={closeModals}>
-		<div
-			class="modal"
-			role="dialog"
-			aria-modal="true"
-			aria-label="{showCreateModal ? 'Create' : 'Edit'} {contentType.name.replace(/s$/, '')}"
-		>
+		<div class="modal">
 			<div class="modal-header">
 				<h2>{showCreateModal ? 'Create' : 'Edit'} {contentType.name.replace(/s$/, '')}</h2>
 				<button class="btn-close" on:click={closeModals} aria-label="Close modal">&times;</button>
