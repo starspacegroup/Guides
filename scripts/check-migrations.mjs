@@ -42,8 +42,8 @@ export function findMigrationProblems(base, current) {
 	return problems;
 }
 
-const isMigration = (file) => /^\d{4}_.*\.sql$/.test(file);
-const git = (...args) =>
+const isMigration = (/** @type {string} */ file) => /^\d{4}_.*\.sql$/.test(file);
+const git = (/** @type {string[]} */ ...args) =>
 	execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 function main() {
@@ -62,7 +62,7 @@ function main() {
 				.map((file) => [file, git('show', `${ref}:migrations/${file}`)])
 		);
 	} catch (err) {
-		console.error(`check-migrations: cannot read ${ref}: ${err.message}`);
+		console.error(`check-migrations: cannot read ${ref}: ${/** @type {Error} */ (err).message}`);
 		process.exit(1);
 	}
 	const current = new Map(

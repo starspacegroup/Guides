@@ -12,7 +12,12 @@ const NAMES = {
 	border: 'border'
 };
 
-/** The `--color-*` declarations of the first rule with exactly this selector. */
+/**
+ * The `--color-*` declarations of the first rule with exactly this selector.
+ * @param {string} css
+ * @param {string} selector
+ * @returns {Map<string, string>}
+ */
 function declarations(css, selector) {
 	const escaped = selector.replace(/[[\]]/g, '\\$&');
 	const block = css.match(new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`));
@@ -22,18 +27,25 @@ function declarations(css, selector) {
 	);
 }
 
-/** @param {string} source the text of app.css */
+/**
+ * @param {string} source the text of app.css
+ * @returns {{ light: import('../src/lib/utils/contrast').ThemeColors, dark: import('../src/lib/utils/contrast').ThemeColors }}
+ */
 function parseThemes(source) {
 	const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
 	const light = declarations(css, ':root');
 	const dark = new Map([...light, ...declarations(css, "[data-theme='dark']")]);
-	const pick = (colours, theme) =>
-		Object.fromEntries(
+	const pick = (
+		/** @type {Map<string, string>} */ colours,
+		/** @type {string} */ theme
+	) =>
+		/** @type {import('../src/lib/utils/contrast').ThemeColors} */ (
+		/** @type {unknown} */ (Object.fromEntries(
 			Object.entries(NAMES).map(([key, name]) => {
 				if (!colours.has(name)) throw new Error(`theme-css: ${theme} has no --color-${name}`);
 				return [key, colours.get(name)];
 			})
-		);
+		)));
 	return { light: pick(light, 'light'), dark: pick(dark, 'dark') };
 }
 

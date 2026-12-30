@@ -56,7 +56,9 @@ async function drain(generator: AsyncGenerator<unknown>) {
 	for await (const chunk of generator) void chunk;
 }
 
-beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+beforeEach(() => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+});
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();

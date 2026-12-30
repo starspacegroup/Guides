@@ -24,7 +24,9 @@ function fakeDb(all: () => Promise<{ results: unknown[] }>) {
 }
 
 describe('syncContentTypes single flight', () => {
-	afterEach(() => vi.useRealTimers());
+	afterEach(() => {
+		vi.useRealTimers();
+	});
 
 	it('reads and writes once for twenty concurrent callers', async () => {
 		const all = vi.fn(async () => ({ results: [] }));
