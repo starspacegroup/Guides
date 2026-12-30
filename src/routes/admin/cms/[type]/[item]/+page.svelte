@@ -303,6 +303,9 @@
 				</section>
 			{/if}
 
+			{#if data.tagsFailed}
+				<p role="alert">The tags could not be loaded, so they cannot be changed here now. Reload to try again.</p>
+			{/if}
 			{#if contentType.settings?.hasTags && tags.length > 0}
 				<section class="editor-app__panel">
 					<h3>Tags</h3>

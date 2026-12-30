@@ -1,12 +1,16 @@
-import { aiKeySpec, ensureRecordSealed } from '$lib/server/secret-store';
-import { error, json } from '@sveltejs/kit';
+import { requireOwner } from '$lib/server/auth-guards';
+import {
+	aiKeySpec,
+	ensureRecordSealed,
+	redactRecord,
+	rethrowSecretError
+} from '$lib/server/secret-store';
+import { error, isHttpError, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 // PATCH - Toggle enabled status
 export const PATCH: RequestHandler = async ({ params, request, platform, locals }) => {
-	if (!locals.user?.isOwner) {
-		throw error(403, 'Admin access required');
-	}
+	requireOwner(locals);
 
 	try {
 		const { id } = params;
@@ -35,15 +39,10 @@ export const PATCH: RequestHandler = async ({ params, request, platform, locals 
 		const stored = await ensureRecordSealed(platform, updatedKey, aiKeySpec(id!));
 		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(stored));
 
-		// Return key without apiKey field
-		const responseKey = { ...updatedKey };
-		delete responseKey.apiKey;
-
-		return json({ success: true, key: responseKey });
+		return json({ success: true, key: redactRecord(stored, aiKeySpec(id!)) });
 	} catch (err) {
-		if (err instanceof Error && 'status' in err) {
-			throw err;
-		}
+		if (isHttpError(err)) throw err;
+		rethrowSecretError(err);
 		console.error('Failed to toggle AI key:', err);
 		throw error(500, 'Failed to toggle AI provider key');
 	}

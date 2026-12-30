@@ -1,12 +1,17 @@
-import { aiKeySpec, ensureRecordSealed, sealRecordSecret } from '$lib/server/secret-store';
-import { error, json } from '@sveltejs/kit';
+import { requireOwner } from '$lib/server/auth-guards';
+import {
+	aiKeySpec,
+	ensureRecordSealed,
+	redactRecord,
+	rethrowSecretError,
+	sealRecordSecret
+} from '$lib/server/secret-store';
+import { error, isHttpError, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 // PUT - Update AI key
 export const PUT: RequestHandler = async ({ params, request, platform, locals }) => {
-	if (!locals.user?.isOwner) {
-		throw error(403, 'Admin access required');
-	}
+	requireOwner(locals);
 
 	try {
 		const { id } = params;
@@ -47,23 +52,16 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 			updatedAt: new Date().toISOString()
 		};
 
-		// Update API key if provided
-
 		// Store updated key: a new secret is sealed, an existing one stays sealed.
 		const stored = data.apiKey
 			? await sealRecordSecret(platform, updatedKey, aiKeySpec(id!), String(data.apiKey))
 			: await ensureRecordSealed(platform, updatedKey, aiKeySpec(id!));
 		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(stored));
 
-		// Return key without apiKey field
-		const responseKey = { ...updatedKey };
-		delete responseKey.apiKey;
-
-		return json({ success: true, key: responseKey });
+		return json({ success: true, key: redactRecord(stored, aiKeySpec(id!)) });
 	} catch (err) {
-		if (err instanceof Error && 'status' in err) {
-			throw err;
-		}
+		if (isHttpError(err)) throw err;
+		rethrowSecretError(err);
 		console.error('Failed to update AI key:', err);
 		throw error(500, 'Failed to update AI provider key');
 	}
@@ -71,9 +69,7 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 
 // PATCH - Toggle enabled status
 export const PATCH: RequestHandler = async ({ params, request, platform, locals }) => {
-	if (!locals.user?.isOwner) {
-		throw error(403, 'Admin access required');
-	}
+	requireOwner(locals);
 
 	try {
 		const { id } = params;
@@ -102,15 +98,10 @@ export const PATCH: RequestHandler = async ({ params, request, platform, locals 
 		const stored = await ensureRecordSealed(platform, updatedKey, aiKeySpec(id!));
 		await platform.env.KV.put(`ai_key:${id}`, JSON.stringify(stored));
 
-		// Return key without apiKey field
-		const responseKey = { ...updatedKey };
-		delete responseKey.apiKey;
-
-		return json({ success: true, key: responseKey });
+		return json({ success: true, key: redactRecord(stored, aiKeySpec(id!)) });
 	} catch (err) {
-		if (err instanceof Error && 'status' in err) {
-			throw err;
-		}
+		if (isHttpError(err)) throw err;
+		rethrowSecretError(err);
 		console.error('Failed to toggle AI key:', err);
 		throw error(500, 'Failed to toggle AI provider key');
 	}
@@ -118,9 +109,7 @@ export const PATCH: RequestHandler = async ({ params, request, platform, locals 
 
 // DELETE - Delete AI key
 export const DELETE: RequestHandler = async ({ params, platform, locals }) => {
-	if (!locals.user?.isOwner) {
-		throw error(403, 'Admin access required');
-	}
+	requireOwner(locals);
 
 	try {
 		const { id } = params;

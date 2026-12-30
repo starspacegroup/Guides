@@ -451,7 +451,6 @@ describe('Admin AI Keys - POST generic error', () => {
 
 	it('should throw 500 when KV put throws a plain error', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-		vi.stubGlobal('crypto', { randomUUID: () => 'test-uuid' });
 
 		const mockKV = {
 			get: vi.fn().mockResolvedValue('[]'), // existing keys
@@ -463,7 +462,7 @@ describe('Admin AI Keys - POST generic error', () => {
 		try {
 			await POST({
 				locals: { user: { id: '1', isOwner: true, isAdmin: true } },
-				platform: { env: { KV: mockKV } },
+				platform: { env: { KV: mockKV, ENCRYPTION_KEY: btoa('k'.repeat(32)) } },
 				request: {
 					json: async () => ({
 						name: 'Test Key',
@@ -488,38 +487,6 @@ describe('Admin AI Keys - POST generic error', () => {
 describe('Admin CMS [type] page - remaining branches', () => {
 	beforeEach(() => {
 		vi.resetModules();
-	});
-
-	it('should use defaults when items response is not ok', async () => {
-		const { load } = await import('../../src/routes/admin/cms/[type]/+page.server.js');
-		const mockFetch = vi
-			.fn()
-			.mockResolvedValueOnce({
-				ok: true,
-				json: async () => ({
-					types: [
-						{
-							id: 'ct-1',
-							slug: 'blog',
-							name: 'Blog',
-							fields: [],
-							settings: { hasTags: false }
-						}
-					]
-				})
-			})
-			.mockResolvedValueOnce({
-				ok: false // items fetch fails
-			});
-
-		const result = await load({
-			fetch: mockFetch,
-			params: { type: 'blog' },
-			url: new URL('http://localhost/admin/cms/blog')
-		} as any);
-
-		expect((result as any).items).toEqual([]);
-		expect((result as any).totalItems).toBe(0);
 	});
 
 	it('should handle tags fetch throwing an exception', async () => {
@@ -547,6 +514,7 @@ describe('Admin CMS [type] page - remaining branches', () => {
 			.mockRejectedValueOnce(new Error('Network error')); // tags fetch throws
 
 		const result = await load({
+			locals: { user: { id: 'a', isAdmin: true } },
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog')
@@ -581,7 +549,7 @@ describe('Admin Users Search - error branches', () => {
 		consoleSpy.mockRestore();
 	});
 
-	it('should throw 500 when fetch throws a plain error', async () => {
+	it('should throw 502 when fetch throws a plain error', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { GET } = await import('../../src/routes/api/admin/users/search/+server.js');
 
@@ -593,7 +561,7 @@ describe('Admin Users Search - error branches', () => {
 			} as any);
 			expect.fail('Should have thrown');
 		} catch (err: any) {
-			expect(err.status).toBe(500);
+			expect(err.status).toBe(502);
 		}
 		consoleSpy.mockRestore();
 	});
@@ -655,7 +623,7 @@ describe('CMS [type] GET - listPageSize fallback', () => {
 		};
 
 		const response = await GET({
-			locals: { user: { id: '1' } },
+			locals: { user: { id: '1', isAdmin: true } },
 			platform: { env: { DB: mockDB } },
 			params: { type: 'blog' },
 			url: new URL('http://localhost/api/cms/blog')

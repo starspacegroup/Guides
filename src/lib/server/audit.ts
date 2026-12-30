@@ -15,6 +15,7 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import type { D1Database } from '@cloudflare/workers-types';
+import { deleteInBatches } from './bounded-delete';
 
 export const AUDIT_RETENTION_DAYS = 365;
 export const AUDIT_DETAIL_MAX_CHARS = 2000;
@@ -123,7 +124,7 @@ export interface AuditRow {
 
 export const AUDIT_LIST_MAX = 500;
 
-/** Newest first. Fails soft to an empty list (before 0025 is applied). */
+/** Newest first. Throws when it cannot be read: an empty log must mean that nothing happened. */
 export async function listAudit(
 	db: D1Database,
 	opts: { actor?: string; action?: string; limit?: number } = {}
@@ -139,41 +140,36 @@ export async function listAudit(
 		binds.push(opts.action);
 	}
 	const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 200), 1), AUDIT_LIST_MAX);
-	try {
-		const { results } = await db
-			.prepare(
-				`SELECT id, actor_id, actor_login, action, target_type, target_id, summary,
-				        detail_json, created_at
-				 FROM admin_actions ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-				 ORDER BY created_at DESC, rowid DESC LIMIT ?`
-			)
-			.bind(...binds, limit)
-			.all<{
-				id: string;
-				actor_id: string | null;
-				actor_login: string;
-				action: string;
-				target_type: string | null;
-				target_id: string | null;
-				summary: string;
-				detail_json: string | null;
-				created_at: string;
-			}>();
-		return results.map((r) => ({
-			id: r.id,
-			at: r.created_at,
-			actor: r.actor_login,
-			actorId: r.actor_id,
-			action: r.action,
-			targetType: r.target_type,
-			targetId: r.target_id,
-			summary: r.summary,
-			detail: parseDetail(r.detail_json)
-		}));
-	} catch (err) {
-		console.error('[audit] could not list actions:', err);
-		return [];
-	}
+	const { results } = await db
+		.prepare(
+			`SELECT id, actor_id, actor_login, action, target_type, target_id, summary,
+			        detail_json, created_at
+			 FROM admin_actions ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+			 ORDER BY created_at DESC, rowid DESC LIMIT ?`
+		)
+		.bind(...binds, limit)
+		.all<{
+			id: string;
+			actor_id: string | null;
+			actor_login: string;
+			action: string;
+			target_type: string | null;
+			target_id: string | null;
+			summary: string;
+			detail_json: string | null;
+			created_at: string;
+		}>();
+	return results.map((r) => ({
+		id: r.id,
+		at: r.created_at,
+		actor: r.actor_login,
+		actorId: r.actor_id,
+		action: r.action,
+		targetType: r.target_type,
+		targetId: r.target_id,
+		summary: r.summary,
+		detail: parseDetail(r.detail_json)
+	}));
 }
 
 function parseDetail(json: string | null): unknown {
@@ -185,30 +181,25 @@ function parseDetail(json: string | null): unknown {
 	}
 }
 
-/** Delete rows past the retention window. Returns how many went. */
+/** Delete rows past the retention window, a bounded number per run. Returns how many went. */
 export async function pruneAudit(
 	db: D1Database,
 	days: number = AUDIT_RETENTION_DAYS
 ): Promise<number> {
-	const result = await db
-		.prepare(
-			`DELETE FROM admin_actions WHERE created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)`
-		)
-		.bind(`-${Math.max(1, Math.trunc(days))} days`)
-		.run();
-	return result.meta?.changes ?? 0;
+	const { deleted } = await deleteInBatches(db, {
+		table: 'admin_actions',
+		where: `created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)`,
+		binds: [`-${Math.max(1, Math.trunc(days))} days`]
+	});
+	return deleted;
 }
 
-/** Distinct action names on record, for the filter. Fails soft. */
+/** Distinct action names on record, for the filter. */
 export async function listAuditActions(db: D1Database): Promise<string[]> {
-	try {
-		const { results } = await db
-			.prepare('SELECT DISTINCT action FROM admin_actions ORDER BY action LIMIT 200')
-			.all<{ action: string }>();
-		return results.map((r) => r.action);
-	} catch {
-		return [];
-	}
+	const { results } = await db
+		.prepare('SELECT DISTINCT action FROM admin_actions ORDER BY action LIMIT 200')
+		.all<{ action: string }>();
+	return results.map((r) => r.action);
 }
 
 /** Severity shown in the log: destructive or privilege changes stand out. */
@@ -247,6 +238,8 @@ export interface AuditRule {
 	param?: string;
 	/** JSON body fields that are safe to copy into the detail (an allowlist). */
 	body?: readonly string[];
+	/** A different action and summary, when the allowlisted body fields call for one. */
+	variant?: (extra: Record<string, unknown>) => Pick<AuditRule, 'action' | 'summary'> | null;
 }
 
 /**
@@ -277,8 +270,13 @@ export const AUDIT_RULES: Record<string, AuditRule> = {
 	'POST /api/admin/pii-reveal': {
 		action: 'user.pii_reveal',
 		targetType: 'user',
-		summary: "Revealed a user's email",
-		body: ['userId']
+		summary: 'Turned on the display of personal data',
+		body: ['reveal'],
+		// Only an explicit "off" is one: a body that could not be read counts as a reveal.
+		variant: (extra) =>
+			'reveal' in extra && !extra.reveal
+				? { action: 'user.pii_hide', summary: 'Turned personal data masking back on' }
+				: null
 	},
 	'POST /api/admin/auth-keys': {
 		action: 'auth_key.create',
@@ -487,13 +485,14 @@ export async function recordRule(
 	context: { params: Record<string, string | undefined>; extra?: Record<string, unknown> }
 ): Promise<boolean> {
 	const targetId = rule.param ? (context.params[rule.param] ?? null) : null;
+	const { action, summary } = rule.variant?.(context.extra ?? {}) ?? rule;
 	return recordAudit(db, {
 		actorId: actor.id,
 		actorLogin: actor.login,
-		action: rule.action,
+		action,
 		targetType: rule.targetType,
 		targetId,
-		summary: rule.summary,
+		summary,
 		detail: context.extra && Object.keys(context.extra).length ? context.extra : undefined
 	});
 }

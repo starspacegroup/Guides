@@ -1,6 +1,11 @@
 import { error, json } from '@sveltejs/kit';
 import { requireOwner } from '$lib/server/auth-guards';
-import { authConfigSpec, ensureRecordSealed } from '$lib/server/secret-store';
+import {
+	authConfigSpec,
+	ensureRecordSealed,
+	redactRecord,
+	rethrowSecretError
+} from '$lib/server/secret-store';
 import {
 	AUTH_PROVIDERS,
 	isAuthProvider,
@@ -34,8 +39,9 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 	await protectSetupKey(kv, params.id, 'edit');
 	const updatedAt = new Date().toISOString();
 	const existing = await readAuthProviderConfig(kv, input.provider);
-	const clientSecret =
-		typeof input.clientSecret === 'string' ? input.clientSecret : existing?.clientSecret;
+	// An empty field means "keep the one that is stored": that is what the edit form sends.
+	const replacement = typeof input.clientSecret === 'string' ? input.clientSecret : '';
+	const clientSecret = replacement || existing?.clientSecret;
 	if (!clientSecret) throw error(400, 'Client Secret is required');
 	const config: AuthProviderConfig = {
 		id: params.id,
@@ -46,11 +52,19 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 		updatedAt,
 		updatedBy: owner.id
 	};
-	const sealed = await ensureRecordSealed(
-		platform,
-		{ ...config },
-		authConfigSpec(input.provider)
-	);
+	const spec = authConfigSpec(input.provider);
+	let sealed: Record<string, unknown>;
+	try {
+		sealed = await ensureRecordSealed(
+			platform,
+			{ ...config, ...(replacement ? {} : { clientSecretLast4: existing?.clientSecretLast4 }) },
+			spec
+		);
+	} catch (err) {
+		rethrowSecretError(err);
+		throw err;
+	}
+	const { clientSecretConfigured, clientSecretLast4 } = redactRecord(sealed, spec);
 	await kv.put(`auth_config:${input.provider}`, JSON.stringify(sealed));
 	return json({
 		success: true,
@@ -61,7 +75,9 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 			type: input.type,
 			clientId: input.clientId,
 			updatedBy: owner.id,
-			updatedAt
+			updatedAt,
+			clientSecretConfigured,
+			clientSecretLast4
 		}
 	});
 };

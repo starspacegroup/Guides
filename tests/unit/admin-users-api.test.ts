@@ -246,7 +246,7 @@ describe('Admin Users API', () => {
 				email: 'user@test.com',
 				github_login: 'testuser'
 			});
-			mockPlatform.env.DB.run.mockResolvedValueOnce({ success: true });
+			mockPlatform.env.DB.batch = vi.fn().mockResolvedValueOnce([]);
 
 			const { PATCH } = await import('../../src/routes/api/admin/users/[id]/+server.js');
 			const response = await PATCH({

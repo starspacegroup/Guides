@@ -1,12 +1,11 @@
-import { error, json } from '@sveltejs/kit';
+import { requireOwner } from '$lib/server/auth-guards';
+import { error, isHttpError, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 // POST - Toggle reset route enabled/disabled
 export const POST: RequestHandler = async ({ request, locals, platform }) => {
 	// Only allow owner to change this setting
-	if (!locals.user?.isOwner) {
-		throw error(403, 'Only the owner can change this setting');
-	}
+	requireOwner(locals);
 
 	try {
 		const data = await request.json();
@@ -29,9 +28,7 @@ export const POST: RequestHandler = async ({ request, locals, platform }) => {
 			disabled
 		});
 	} catch (err) {
-		if (err instanceof Error && 'status' in err) {
-			throw err;
-		}
+		if (isHttpError(err)) throw err;
 		console.error('Failed to update reset route setting:', err);
 		throw error(500, 'Failed to update setting');
 	}

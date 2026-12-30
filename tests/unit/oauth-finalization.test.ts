@@ -2,11 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	create: vi.fn(),
-	remove: vi.fn(),
 	owner: vi.fn(),
 	cookie: vi.fn()
 }));
-vi.mock('$lib/utils/db', () => ({ createSession: mocks.create, deleteSession: mocks.remove }));
+vi.mock('$lib/utils/db', () => ({ createSession: mocks.create }));
 vi.mock('$lib/utils/auth-identity', () => ({ resolveOwnerStatus: mocks.owner }));
 vi.mock('$lib/utils/session', () => ({ buildDatabaseSessionCookieHeader: mocks.cookie }));
 import { finalizeOAuthLogin } from '$lib/server/oauth-finalization';
@@ -16,7 +15,9 @@ function options(user: unknown, overrides: Record<string, unknown> = {}) {
 	statement.bind.mockReturnValue(statement);
 	return {
 		db: { prepare: vi.fn().mockReturnValue(statement) },
-		platform: { env: { KV: { put: vi.fn() }, SESSION_SECRET: 'secret' } },
+		platform: {
+			env: { KV: { get: vi.fn().mockResolvedValue(null), put: vi.fn() }, SESSION_SECRET: 'secret' }
+		},
 		url: new URL('https://guides.example/callback'),
 		userId: 'user',
 		...overrides
@@ -56,8 +57,7 @@ describe('OAuth login finalization', () => {
 
 	it('rotates the current session during account linking', async () => {
 		await finalizeOAuthLogin(options({ id: 'user', is_admin: 0 }, { currentSessionToken: 'old' }));
-		expect(mocks.remove).toHaveBeenCalledWith(expect.anything(), 'old');
-		expect(mocks.create).toHaveBeenCalledWith(expect.anything(), 'user', 7);
+		expect(mocks.create).toHaveBeenCalledWith(expect.anything(), 'user', 7, 'old');
 	});
 
 	it('records last_login_at on every sign-in, and never blocks one when that fails', async () => {

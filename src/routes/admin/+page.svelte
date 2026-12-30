@@ -41,10 +41,7 @@
 	}
 </script>
 
-<SharingMeta
-	title="Admin"
-	noindex={true}
-/>
+<SharingMeta title="Admin" noindex={true} />
 
 <div class="admin-home">
 	<h1>Admin Dashboard</h1>
@@ -52,6 +49,13 @@
 
 	<div class="setup-info">
 		<h2>Configuration Summary</h2>
+
+		{#if data.loadFailed}
+			<p class="error-text" role="alert">
+				Could not read the configuration from storage, so the values below may be wrong. Reload to
+				try again.
+			</p>
+		{/if}
 
 		<div class="info-grid">
 			<!-- OAuth Configuration -->

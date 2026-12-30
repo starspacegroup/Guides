@@ -56,6 +56,14 @@
 	{total} views by probable people. Days are UTC. No cookies and no addresses are stored.
 </p>
 
+{#if incomplete}
+	<p role="alert">
+		Some numbers could not be loaded{summary.failed?.length
+			? `: ${summary.failed.join(', ')}`
+			: ''}. A dash means unknown, not zero.
+	</p>
+{/if}
+
 <nav aria-label="Time window">
 	{#each data.windows as days}
 		<a
@@ -90,10 +98,6 @@
 		<dd>{summary.usage?.today ?? '—'}</dd>
 	</div>
 </dl>
-
-{#if incomplete}
-	<p role="alert">Some numbers could not be loaded. A dash means unknown, not zero.</p>
-{/if}
 
 {#if traffic.daily?.length}
 	<ol class="bars" aria-label="Views per day">

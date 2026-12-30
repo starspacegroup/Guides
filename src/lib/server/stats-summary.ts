@@ -13,8 +13,8 @@ import type { D1Database } from '@cloudflare/workers-types';
 
 /**
  * The numbers behind /admin/stats and /api/stats/summary, assembled once so the two never disagree.
- * Days are UTC. Every query fails soft: a database missing a migration loses that list only. A failed
- * query is null, never 0 or an empty list, so nobody reads "could not ask" as "there is none".
+ * Days are UTC. Every query fails on its own: a database missing a migration loses that list only. A
+ * failed query is null, never 0 or an empty list, and `failed` names it.
  */
 
 export const TRAFFIC_WINDOWS = [1, 7, 30, 90] as const;
@@ -35,41 +35,48 @@ export async function loadStatsSummary(
 ) {
 	// "1 day" is today so far (UTC); wider windows include today.
 	const sinceDay = utcDay(new Date(now.getTime() - (trafficWindow - 1) * 86_400_000));
-	const failed = (err: unknown) => {
-		console.error('stats query failed:', err);
+	/** Names of the numbers that could not be read. They read as null below. */
+	const unread: string[] = [];
+	const failed = (name: string) => (err: unknown) => {
+		console.error(`Stats: could not read ${name}:`, err);
+		unread.push(name);
 		return null;
 	};
-	const count = (sql: string) =>
+	const count = (name: string, sql: string) =>
 		db
 			.prepare(sql)
 			.first<{ count: number }>()
 			.then((row) => row?.count ?? 0)
-			.catch(failed);
+			.catch(failed(name));
 
 	const [users, published, drafts, daily, byPath, topContent, referrers, countries] =
 		await Promise.all([
-			count('SELECT COUNT(*) as count FROM users'),
-			count("SELECT COUNT(*) as count FROM content_items WHERE status = 'published'"),
-			count("SELECT COUNT(*) as count FROM content_items WHERE status = 'draft'"),
-			listDailyViews(db, sinceDay).catch(failed),
-			listViewsByPath(db, sinceDay).catch(failed),
-			listTopContent(db, sinceDay).catch(failed),
-			listReferrers(db, sinceDay).catch(failed),
-			listCountries(db, sinceDay).catch(failed)
+			count('members', 'SELECT COUNT(*) as count FROM users'),
+			count(
+				'published guides',
+				"SELECT COUNT(*) as count FROM content_items WHERE status = 'published'"
+			),
+			count('drafts', "SELECT COUNT(*) as count FROM content_items WHERE status = 'draft'"),
+			listDailyViews(db, sinceDay).catch(failed('views per day')),
+			listViewsByPath(db, sinceDay).catch(failed('pages')),
+			listTopContent(db, sinceDay).catch(failed('top guides')),
+			listReferrers(db, sinceDay).catch(failed('referrers')),
+			listCountries(db, sinceDay).catch(failed('countries'))
 		]);
 	const [os, browsers, devices, languages, classes, usage] = await Promise.all([
-		listDimension(db, 'os', sinceDay).catch(failed),
-		listDimension(db, 'browser', sinceDay).catch(failed),
-		listDimension(db, 'device', sinceDay).catch(failed),
-		listDimension(db, 'language', sinceDay).catch(failed),
-		listTrafficSplit(db, sinceDay).catch(failed),
+		listDimension(db, 'os', sinceDay).catch(failed('systems')),
+		listDimension(db, 'browser', sinceDay).catch(failed('browsers')),
+		listDimension(db, 'device', sinceDay).catch(failed('devices')),
+		listDimension(db, 'language', sinceDay).catch(failed('languages')),
+		listTrafficSplit(db, sinceDay).catch(failed('visitor classes')),
 		getUsage(db, now)
 			.then((u) => ({ ...u, projection: projectUsage(u, now) }))
-			.catch(failed)
+			.catch(failed('requests'))
 	]);
 
 	return {
 		trafficWindow,
+		failed: unread,
 		totals: { users, published, drafts },
 		traffic: {
 			daily,

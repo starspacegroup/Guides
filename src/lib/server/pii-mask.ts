@@ -1,3 +1,5 @@
+import { AccessCore } from './generated/access-core.js';
+
 export type RoleFlags = { isOwner?: boolean; isAdmin?: boolean };
 
 export function maskName(name: string | null | undefined): string {
@@ -5,7 +7,7 @@ export function maskName(name: string | null | undefined): string {
 	return name
 		.split(' ')
 		.filter(Boolean)
-		.map((word) => (word.length <= 1 ? word : word[0] + '*'.repeat(word.length - 1)))
+		.map((word) => (word.length === 1 ? '*' : word[0] + '*'.repeat(word.length - 1)))
 		.join(' ');
 }
 
@@ -19,12 +21,13 @@ export function maskEmail(email: string | null | undefined): string {
 
 export function maskGeneric(value: string | null | undefined): string {
 	if (!value) return '***';
+	if (value.length === 1) return '*';
 	if (value.length <= 4) return value[0] + '*'.repeat(value.length - 1);
 	return value.slice(0, 2) + '*'.repeat(value.length - 4) + value.slice(-2);
 }
 
 export function isPiiRevealed(user: RoleFlags | null | undefined, cookie?: string): boolean {
-	return Boolean(user?.isOwner && cookie === '1');
+	return AccessCore.__default.MaySeePersonalData(user?.isOwner === true, cookie === '1');
 }
 
 export const PII_REVEAL_COOKIE = 'pii_reveal';

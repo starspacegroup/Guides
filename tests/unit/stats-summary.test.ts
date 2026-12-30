@@ -46,6 +46,7 @@ describe('stats window', () => {
 		expect(summary.traffic.daily).toBeNull();
 		expect(summary.traffic.referrers).toBeNull();
 		expect(summary.traffic.audience.devices).toBeNull();
+		expect(summary.failed).toEqual(expect.arrayContaining(['members', 'drafts', 'requests']));
 		expect(summary.traffic.classes).toBeNull();
 		expect(summary.usage).toBeNull();
 	});
@@ -58,7 +59,8 @@ describe.skipIf(!sqliteAvailable)('stats from a real database', () => {
 		await recordPageView(DB, view(new Date()));
 		const platform = { env: { DB, KV } };
 
-		await expect(api(platform)).rejects.toMatchObject({ status: 401 });
+		// No token issued is a fault of the site, not of the caller.
+		await expect(api(platform)).rejects.toMatchObject({ status: 503 });
 		const { token } = await issueStatsToken(KV as any);
 		await expect(api(platform, 'nks_wrong')).rejects.toMatchObject({ status: 401 });
 		await expect(api({ env: {} }, token)).rejects.toMatchObject({ status: 503 });

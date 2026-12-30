@@ -1,4 +1,5 @@
 import { auditAround } from '$lib/server/audit';
+import { AccessCore } from '$lib/server/generated/access-core.js';
 import { canonicalRedirect, httpsRedirect, withHostRobots } from '$lib/server/canonical-host';
 import { checkOrigin, crossSiteResponse, originInputFor } from '$lib/server/origin-guard';
 import {
@@ -31,44 +32,60 @@ import { decodeDatabaseSessionCookie } from '$lib/utils/session';
 import type { Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 
+/**
+ * Who a session cookie belongs to, or null when it proves nothing: a bad signature, or no live
+ * session row. Throws when that could not be found out (D1, KV or the signing secret is missing).
+ */
+async function userForCookie(
+	platform: App.Platform | undefined,
+	cookie: string
+): Promise<App.Locals['user'] | null> {
+	const db = platform?.env.DB;
+	if (!db) throw new Error('Session database unavailable');
+	const secret = platform.env.SESSION_SECRET;
+	if (!secret && !import.meta.env.DEV) throw new Error('SESSION_SECRET is not configured');
+	const token = await decodeDatabaseSessionCookie(cookie, secret);
+	if (!token) return null;
+	const session = await findValidSession(db, token);
+	if (!session) return null;
+	const user = await db
+		.prepare(
+			`SELECT id, email, name, github_login, github_avatar_url, is_admin
+			 FROM users WHERE id = ?`
+		)
+		.bind(session.user_id)
+		.first<{
+			id: string;
+			email: string;
+			name: string | null;
+			github_login: string | null;
+			github_avatar_url: string | null;
+			is_admin: number;
+		}>();
+	if (!user) throw new Error('Session user missing');
+	const isOwner = await resolveOwnerStatus(platform, user);
+	return {
+		id: user.id,
+		login: user.github_login || user.email.split('@')[0] || user.email,
+		email: user.email,
+		name: user.name || undefined,
+		avatarUrl: user.github_avatar_url || undefined,
+		isOwner,
+		isAdmin: AccessCore.__default.IsAdmin(isOwner, user.is_admin === 1)
+	};
+}
+
 export const authHandler: Handle = async ({ event, resolve }) => {
 	const cookie = event.cookies.get('session');
 	if (cookie) {
+		delete event.locals.user;
 		try {
-			const db = event.platform?.env.DB;
-			if (!db) throw new Error('Session database unavailable');
-			const token = await decodeDatabaseSessionCookie(cookie, event.platform?.env.SESSION_SECRET);
-			if (!token) throw new Error('Invalid session cookie');
-			const session = await findValidSession(db, token);
-			if (!session) throw new Error('Expired or revoked session');
-			const user = await db
-				.prepare(
-					`SELECT id, email, name, github_login, github_avatar_url, is_admin
-				 FROM users WHERE id = ?`
-				)
-				.bind(session.user_id)
-				.first<{
-					id: string;
-					email: string;
-					name: string | null;
-					github_login: string | null;
-					github_avatar_url: string | null;
-					is_admin: number;
-				}>();
-			if (!user) throw new Error('Session user missing');
-			const isOwner = await resolveOwnerStatus(event.platform, user);
-			event.locals.user = {
-				id: user.id,
-				login: user.github_login || user.email.split('@')[0] || user.email,
-				email: user.email,
-				name: user.name || undefined,
-				avatarUrl: user.github_avatar_url || undefined,
-				isOwner,
-				isAdmin: user.is_admin === 1 || isOwner
-			};
-		} catch {
-			delete event.locals.user;
-			event.cookies.delete('session', { path: '/' });
+			const user = await userForCookie(event.platform, cookie);
+			if (user) event.locals.user = user;
+			else event.cookies.delete('session', { path: '/' });
+		} catch (error) {
+			// Signed out for this request only. The cookie may be good, so an outage must not take it.
+			console.error('Could not check a session:', error);
 		}
 	}
 	return resolve(event);
@@ -129,7 +146,8 @@ export const pageViewsHandler: Handle = async ({ event, resolve }) => {
 		const ua = headers.get('user-agent');
 		const now = new Date();
 		const cf = event.platform?.cf as
-			{ verifiedBotCategory?: string; botManagement?: { score?: number } } | undefined;
+			| { verifiedBotCategory?: string; botManagement?: { score?: number } }
+			| undefined;
 		const view = {
 			// Who it probably was. Bots and likely bots are counted by class only (see recordPageView).
 			trafficClass: classifyTraffic({

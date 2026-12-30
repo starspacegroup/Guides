@@ -1,19 +1,10 @@
+import { loadAdminJson } from '$lib/server/admin-load';
+import { requireOwner } from '$lib/server/auth-guards';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch }) => {
-	try {
-		const response = await fetch('/api/admin/auth-keys');
-		if (response.ok) {
-			const data = await response.json();
-			return {
-				keys: data.keys || []
-			};
-		}
-	} catch (error) {
-		console.error('Failed to load auth keys:', error);
-	}
-
-	return {
-		keys: []
-	};
+/** Owner only, like the API behind it. */
+export const load: PageServerLoad = async ({ locals, fetch }) => {
+	requireOwner(locals);
+	const data = await loadAdminJson(fetch, '/api/admin/auth-keys', 'the keys');
+	return { keys: data.keys || [] };
 };

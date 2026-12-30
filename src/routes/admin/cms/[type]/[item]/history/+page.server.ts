@@ -1,5 +1,6 @@
 import { getContentItem, getContentTypeBySlug, updateContentItem } from '$lib/services/cms';
 import { requireAdmin } from '$lib/server/auth-guards';
+import { isPiiRevealed, maskGeneric, PII_REVEAL_COOKIE } from '$lib/server/pii-mask';
 import { keepOldAddress } from '$lib/server/moved-guides';
 import { getRevision, listRevisions, recordRevision } from '$lib/server/revisions';
 import { error, fail } from '@sveltejs/kit';
@@ -14,13 +15,20 @@ async function find(platform: App.Platform | undefined, typeSlug: string, itemId
 	return { db, type, item };
 }
 
-export const load: PageServerLoad = async ({ locals, platform, params }) => {
-	requireAdmin(locals);
+export const load: PageServerLoad = async ({ locals, platform, params, cookies }) => {
+	const user = requireAdmin(locals);
 	const { db, type, item } = await find(platform, params.type, params.item);
+	const revisions = await listRevisions(db, item.id);
+	const revealed = isPiiRevealed(user, cookies.get(PII_REVEAL_COOKIE));
 	return {
 		type: { slug: type.slug, name: type.name },
 		item: { id: item.id, title: item.title },
-		revisions: await listRevisions(db, item.id)
+		revisions: revealed
+			? revisions
+			: revisions.map((entry) => ({
+					...entry,
+					editor: entry.editor && maskGeneric(entry.editor)
+				}))
 	};
 };
 

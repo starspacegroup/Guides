@@ -14,6 +14,7 @@
 	let contentType = data.contentType;
 	let items: any[] = data.items || [];
 	let tags: any[] = data.tags || [];
+	let tagsFailed = data.tagsFailed;
 	let totalItems = data.totalItems || 0;
 	let totalPages = data.totalPages || 1;
 	let currentPage = data.currentPage || 1;
@@ -137,7 +138,7 @@
 			if (res.ok) {
 				const d = await res.json();
 				items = d.items || [];
-				totalItems = d.totalItems || 0;
+				totalItems = d.total || 0;
 				totalPages = d.totalPages || 1;
 				currentPage = d.page || 1;
 			}
@@ -153,6 +154,7 @@
 			if (res.ok) {
 				const d = await res.json();
 				tags = d.tags || [];
+				tagsFailed = false;
 			}
 		} catch {
 			// ignore
@@ -569,6 +571,8 @@
 						<span class="tag-chip">{tag.name}</span>
 					{/each}
 				</div>
+			{:else if tagsFailed}
+				<p class="tag-empty" role="alert">The tags could not be loaded. Reload to try again.</p>
 			{:else}
 				<p class="tag-empty">No tags yet</p>
 			{/if}

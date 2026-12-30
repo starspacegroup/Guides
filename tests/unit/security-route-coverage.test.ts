@@ -13,7 +13,7 @@ describe('PII reveal route', () => {
 				request: { json: async () => ({ reveal: true }) },
 				cookies: {}
 			} as any)
-		).rejects.toMatchObject({ status: 403 });
+		).rejects.toMatchObject({ status: 401 });
 		const cookies = { set: vi.fn(), delete: vi.fn() };
 		expect(
 			(
@@ -152,7 +152,13 @@ describe('secure setup route', () => {
 		);
 		const store = kv();
 		const response = await setupPost({
-			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: store, SETUP_SECRET: 'setup' } },
+			platform: {
+				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+					KV: store,
+					SETUP_SECRET: 'setup'
+				}
+			},
 			locals: {},
 			request: {
 				headers: new Headers({ authorization: 'Bearer setup' }),
@@ -185,7 +191,7 @@ describe('secure setup route', () => {
 		).rejects.toMatchObject({ status: status === 404 ? 404 : 502 });
 	});
 
-	it('hides unexpected setup failures', async () => {
+	it('says that GitHub was unreachable without the network detail', async () => {
 		vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('network detail'));
 		await expect(
 			setupPost({
@@ -200,6 +206,9 @@ describe('secure setup route', () => {
 					})
 				}
 			} as any)
-		).rejects.toMatchObject({ status: 500 });
+		).rejects.toMatchObject({
+			status: 502,
+			body: { message: 'Could not reach GitHub to look up that user. Try again.' }
+		});
 	});
 });

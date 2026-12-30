@@ -91,6 +91,7 @@ describe('Admin Dashboard Page Server Load', () => {
 
 			const { load } = await import('../../src/routes/admin/+page.server');
 			const result = (await load({
+				locals: { user: { id: 'o', isOwner: true } },
 				platform: mockPlatform
 			} as any)) as {
 				setupInfo: {
@@ -112,6 +113,7 @@ describe('Admin Dashboard Page Server Load', () => {
 		it('should return empty setup info when KV not available', async () => {
 			const { load } = await import('../../src/routes/admin/+page.server');
 			const result = (await load({
+				locals: { user: { id: 'o', isOwner: true } },
 				platform: {}
 			} as any)) as {
 				setupInfo: {
@@ -137,9 +139,11 @@ describe('Admin Dashboard Page Server Load', () => {
 
 			const { load } = await import('../../src/routes/admin/+page.server');
 			const result = (await load({
+				locals: { user: { id: 'o', isOwner: true } },
 				platform: mockPlatform
-			} as any)) as { setupInfo: { hasOAuthConfig: boolean } };
+			} as any)) as { loadFailed: boolean; setupInfo: { hasOAuthConfig: boolean } };
 
+			expect(result.loadFailed).toBe(true);
 			expect(result.setupInfo.hasOAuthConfig).toBe(false);
 		});
 
@@ -158,6 +162,7 @@ describe('Admin Dashboard Page Server Load', () => {
 
 			const { load } = await import('../../src/routes/admin/+page.server');
 			const result = (await load({
+				locals: { user: { id: 'o', isOwner: true } },
 				platform: mockPlatform
 			} as any)) as { setupInfo: { hasOAuthConfig: boolean; adminId: string | null } };
 

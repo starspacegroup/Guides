@@ -40,10 +40,12 @@ describe('key resolution', () => {
 		expect(await getEncryptionStatus(p)).toEqual({ mode: 'operator', previousKeys: 0 });
 	});
 
-	it('without ENCRYPTION_KEY stores the value as it is and never mints a key', async () => {
+	it('without ENCRYPTION_KEY refuses to seal, and never mints a key', async () => {
 		const kv = createFakeKV();
 		const p = platform(kv);
-		expect(await sealSecret(p, 'ai-key', 'a', 'value-one-123456')).toBe('value-one-123456');
+		await expect(sealSecret(p, 'ai-key', 'a', 'value-one-123456')).rejects.toMatchObject({
+			code: 'missing-key'
+		});
 		expect(await getSecretBox(p)).toBeNull();
 		expect(await getEncryptionStatus(p)).toEqual({ mode: 'none', previousKeys: 0 });
 		expect(kv.data.size).toBe(0);
@@ -293,6 +295,10 @@ describe('record helpers', () => {
 			apiKeyLast4: 'abcd',
 			apiKeyConfigured: true
 		});
-		expect(redactRecord({ id: 'k' }, spec)).toEqual({ id: 'k', apiKeyConfigured: false });
+		expect(redactRecord({ id: 'k' }, spec)).toEqual({
+			id: 'k',
+			apiKeyLast4: null,
+			apiKeyConfigured: false
+		});
 	});
 });

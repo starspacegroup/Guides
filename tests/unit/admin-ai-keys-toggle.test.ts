@@ -184,7 +184,7 @@ describe('AI Keys Toggle API', () => {
 				} as any)
 			).rejects.toThrow();
 
-			expect(mockError).toHaveBeenCalledWith(403, 'Admin access required');
+			expect(mockError).toHaveBeenCalledWith(403, 'Owner access required');
 		});
 
 		it('should return 404 if key not found', async () => {
@@ -268,4 +268,3 @@ describe('AI Keys Toggle API', () => {
 		});
 	});
 });
-

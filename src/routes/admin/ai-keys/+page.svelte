@@ -266,7 +266,8 @@
 				}
 				closeForm();
 			} else {
-				errors.submit = 'Failed to save key';
+				const body = await response.json().catch(() => null);
+				errors.submit = body?.message || 'Failed to save key';
 			}
 		} catch (error) {
 			errors.submit = 'An error occurred while saving';
@@ -324,7 +325,8 @@
 			if (!response.ok) {
 				// Revert on failure
 				keys = keys.map((k: any) => (k.id === keyId ? { ...k, enabled: currentEnabled } : k));
-				console.error('Failed to toggle key status');
+				const body = await response.json().catch(() => null);
+				alert(body?.message || 'Failed to toggle key status');
 			}
 		} catch (error) {
 			// Revert on error
@@ -334,10 +336,7 @@
 	}
 </script>
 
-<SharingMeta
-	title="AI Provider Keys - Admin"
-	noindex={true}
-/>
+<SharingMeta title="AI Provider Keys - Admin" noindex={true} />
 
 <div class="ai-keys-page">
 	<header class="page-header">
