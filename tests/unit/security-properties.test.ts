@@ -93,7 +93,8 @@ describe('masking', () => {
 		fc.assert(
 			fc.property(word, fc.domain(), (local, domain) => {
 				const masked = maskEmail(`${local}@${domain}`);
-				expect(masked).not.toContain(local);
+				// The local part only: a domain can hold the same letters by chance.
+				expect(masked.split('@')[0]).not.toContain(local);
 				expect(masked).toMatch(/^.\*{2,}@/);
 				expect(masked.endsWith(`@${domain}`)).toBe(true);
 			})

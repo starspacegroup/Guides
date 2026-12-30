@@ -372,6 +372,11 @@ export const AUDIT_RULES: Record<string, AuditRule> = {
 		targetType: 'site',
 		summary: 'Reset the sign-in setup'
 	},
+	'POST /api/cms/uploads': {
+		action: 'media.upload',
+		targetType: 'media',
+		summary: 'Uploaded a file'
+	},
 	'POST /api/cms/types': {
 		action: 'content_type.create',
 		targetType: 'content_type',
