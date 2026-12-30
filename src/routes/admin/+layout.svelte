@@ -126,7 +126,7 @@
 		min-width: 0;
 		width: 100%;
 		padding: var(--spacing-2xl);
-		max-width: 1200px;
+		max-width: var(--shell-max-width, 1200px);
 	}
 
 	.admin-content--full-bleed {

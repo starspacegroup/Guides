@@ -454,7 +454,7 @@
 	}
 
 	.auth-keys-page {
-		max-width: 1000px;
+		max-width: var(--shell-max-width, 1000px);
 	}
 
 	.page-header {

@@ -3,9 +3,11 @@
 	import { page } from '$app/stores';
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import Footer from '$lib/components/Footer.svelte';
+	import LayoutChangeNotice from '$lib/components/LayoutChangeNotice.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
 	import UpdateWatcher from '$lib/components/UpdateWatcher.svelte';
 	import { showCommandPalette, toggleCommandPalette } from '$lib/stores/commandPalette';
+	import { FULL_WIDTH, interfaceChoices, useNewLayout } from '$lib/stores/interfaceChanges';
 	import { resolvedTheme } from '$lib/stores/theme';
 	import { rainbowTitleRegion } from '$lib/utils/rainbow-title';
 	import {
@@ -33,6 +35,16 @@
 		applyDocumentTheme($resolvedTheme);
 	}
 
+	$: if (browser || canUseDocument()) {
+		const wide = useNewLayout(
+			$interfaceChoices.preference,
+			$interfaceChoices.answers[FULL_WIDTH],
+			false
+		);
+		if (wide) document.documentElement.setAttribute('data-layout', 'wide');
+		else document.documentElement.removeAttribute('data-layout');
+	}
+
 	onMount(() => {
 		markAppHydrated();
 
@@ -50,6 +62,7 @@
 </script>
 
 <UpdateWatcher />
+<LayoutChangeNotice />
 
 <div class="app">
 	<Navigation user={data.user} onCommandPaletteClick={toggleCommandPalette} />

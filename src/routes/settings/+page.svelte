@@ -13,6 +13,6 @@
 <style>
 	.settings {
 		padding-top: var(--spacing-xl);
-		max-width: 48rem;
+		max-width: var(--shell-max-width, 48rem);
 	}
 </style>

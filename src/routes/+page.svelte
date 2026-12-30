@@ -216,11 +216,17 @@
 
 <style>
 	.landing {
-		width: min(100%, 1560px);
+		width: min(100%, var(--shell-max-width, 1560px));
 		margin: 0 auto;
 		padding: var(--spacing-lg) var(--spacing-sm) var(--spacing-2xl);
 		display: grid;
 		gap: var(--spacing-lg);
+	}
+
+	@media (min-width: 1025px) {
+		:global(html[data-layout='wide']) .landing {
+			padding-inline: var(--shell-gutter);
+		}
 	}
 
 	.hero {

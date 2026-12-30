@@ -325,12 +325,24 @@ button {
 	color: var(--color-on-primary);
 }
 
+/*
+ * The full-width layout. These two tokens exist only here: every other rule falls back to the
+ * width it had, so a person who keeps their layout sees no change (lib/stores/interfaceChanges).
+ * Prose (guide text, legal pages, forms in a card) keeps its own reading width.
+ */
+@media (min-width: 1025px) {
+	html[data-layout='wide'] {
+		--shell-max-width: 100%;
+		--shell-gutter: 3rem;
+	}
+}
+
 /* Utility classes */
 .container {
 	width: 100%;
-	max-width: 1280px;
+	max-width: var(--shell-max-width, 1280px);
 	margin: 0 auto;
-	padding: 0 var(--spacing-md);
+	padding: 0 var(--shell-gutter, var(--spacing-md));
 }
 
 .rainbow-title {

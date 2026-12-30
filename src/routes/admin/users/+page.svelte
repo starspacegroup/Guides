@@ -508,7 +508,7 @@
 
 	.users-page {
 		padding: var(--spacing-xl);
-		max-width: 1400px;
+		max-width: var(--shell-max-width, 1400px);
 		margin: 0 auto;
 	}
 
@@ -691,6 +691,22 @@
 
 	.users-table {
 		overflow-x: auto;
+	}
+
+	/* The global `max-content` rule pushed the Actions column out of the card on a desktop. */
+	@media (min-width: 1025px) {
+		.users-table table {
+			min-width: 0;
+		}
+
+		/* The note takes its own line, so it does not squeeze the name or widen the table. */
+		.user-cell {
+			flex-wrap: wrap;
+		}
+
+		.own-account {
+			flex-basis: 100%;
+		}
 	}
 
 	table {

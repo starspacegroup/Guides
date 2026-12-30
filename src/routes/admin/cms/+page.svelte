@@ -705,7 +705,7 @@
 <style>
 	/* ─── Dashboard Layout ──────────────────────────────────────────────────── */
 	.cms-dashboard {
-		max-width: 800px;
+		max-width: var(--shell-max-width, 800px);
 	}
 
 	.cms-dashboard-header {

@@ -1166,7 +1166,7 @@
 <style>
 	/* Page Layout */
 	.cms-manage {
-		max-width: 1000px;
+		max-width: var(--shell-max-width, 1000px);
 	}
 
 	.page-header {

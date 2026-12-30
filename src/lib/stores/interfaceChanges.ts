@@ -15,10 +15,23 @@ export interface InterfaceChange {
 	after: string;
 	/** Security, law or a service that no longer exists. "Better" is not a reason. */
 	forced: boolean;
+	/** The screens where it moves anything, if not all. Nobody is asked about it on others. */
+	media?: string;
 }
 
-/** Empty until a release moves a control. */
-export const INTERFACE_CHANGES: readonly InterfaceChange[] = [];
+/** The id is also in `src/app.html`, which applies the choice before the first paint. */
+export const FULL_WIDTH = 'full-width-desktop';
+
+export const INTERFACE_CHANGES: readonly InterfaceChange[] = [
+	{
+		id: FULL_WIDTH,
+		reason: 'Tables, lists and the chat were cramped in a narrow column on wide screens.',
+		before: 'Pages sit in a centred column with empty space on both sides.',
+		after: 'Pages fill the window. Long text keeps a comfortable line length.',
+		forced: false,
+		media: '(min-width: 1025px)'
+	}
+];
 
 export function useNewLayout(
 	preference: Preference,

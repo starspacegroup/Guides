@@ -215,7 +215,7 @@
 <style>
 	.cms-item-page {
 		position: relative;
-		max-width: 1240px;
+		max-width: var(--shell-max-width, 1240px);
 		width: 100%;
 		margin: 0 auto;
 		padding: clamp(var(--spacing-xl), 4vw, 4rem) var(--spacing-md) var(--spacing-2xl);
@@ -509,7 +509,7 @@
 	}
 
 	.cms-blog-article-main.no-hero {
-		max-width: 96rem;
+		max-width: var(--shell-max-width, 96rem);
 	}
 
 	.cms-blog-article-copy {
@@ -597,7 +597,7 @@
 	}
 
 	.cms-blog-article-body {
-		width: min(100%, 82rem);
+		width: min(100%, var(--shell-max-width, 82rem));
 		min-width: 0;
 		overflow: hidden; /* contain any runaway children */
 	}
@@ -1060,7 +1060,7 @@
 
 	@media (min-width: 1200px) {
 		.cms-item-page {
-			max-width: 1560px;
+			max-width: var(--shell-max-width, 1560px);
 			padding-inline: 3rem;
 		}
 

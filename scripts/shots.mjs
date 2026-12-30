@@ -21,6 +21,11 @@ const SECRET = 'shots-only-session-secret';
 const out = join(process.cwd(), '.llm-outputs', 'shots');
 const state = join(out, 'state');
 
+const WIDTHS = [390, 768, 1440, 1920, 2560];
+// The blocks that must use the whole width in the full-width layout.
+const SHELLS =
+	'.landing, .cms-list-page, .cms-item-page, .settings, .profile-container, .footer-container, ' +
+	'.admin-content > div';
 const PUBLIC = [
 	'/',
 	'/testing',
@@ -104,7 +109,7 @@ async function waitForServer(server) {
 async function capture(browser, session) {
 	const problems = [];
 	let count = 0;
-	for (const width of [390, 1440]) {
+	for (const width of WIDTHS) {
 		for (const colorScheme of ['light', 'dark']) {
 			for (const [paths, signedIn] of [
 				[PUBLIC, false],
@@ -115,6 +120,15 @@ async function capture(browser, session) {
 					colorScheme,
 					reducedMotion: 'reduce'
 				});
+				// Below 1025px the new layout moves nothing, so those widths answer yes and must
+				// look as before. Above it, `SHOTS_LAYOUT=declined` photographs the old layout.
+				const answer = process.env.SHOTS_LAYOUT ?? 'accepted';
+				await context.addInitScript((value) => {
+					localStorage.setItem(
+						'interface-changes',
+						JSON.stringify({ preference: 'ask', answers: { 'full-width-desktop': value } })
+					);
+				}, answer);
 				if (signedIn) {
 					await context.addCookies([{ name: 'session', value: session, url: BASE }]);
 				}
@@ -140,6 +154,30 @@ async function capture(browser, session) {
 						() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 					);
 					if (overflow > 0) problems.push(`${label}: scrolls sideways by ${overflow}px`);
+					if (width > 1024 && answer === 'accepted') {
+						const narrow = await page.evaluate((selector) => {
+							return [...document.querySelectorAll(selector)]
+								.map((node) => {
+									// Against the room inside the parent's padding.
+									const parent = node.parentElement;
+									const style = getComputedStyle(parent);
+									const room =
+										parent.clientWidth -
+										parseFloat(style.paddingLeft) -
+										parseFloat(style.paddingRight);
+									return [node.className, node.getBoundingClientRect().width / room];
+								})
+								.filter(([, share]) => share < 0.95)
+								.map(([name, share]) => `${name} fills ${Math.round(share * 100)}%`);
+						}, SHELLS);
+						for (const problem of narrow) problems.push(`${label}: ${problem}`);
+						const cut = await page.evaluate(() =>
+							[...document.querySelectorAll('main :has(> table)')]
+								.filter((node) => node.scrollWidth > node.clientWidth)
+								.map((node) => `${node.className} hides ${node.scrollWidth - node.clientWidth}px`)
+						);
+						for (const problem of cut) problems.push(`${label}: ${problem}`);
+					}
 					const name = `${path.slice(1).replaceAll('/', '_') || 'home'}-${width}-${colorScheme}`;
 					await page.screenshot({ path: join(out, `${name}.png`) });
 					await page.screenshot({ path: join(out, `${name}-full.png`), fullPage: true });

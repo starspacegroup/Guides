@@ -4,7 +4,7 @@ import source from '../../src/routes/[contentType]/[slug]/+page.svelte?raw';
 describe('Content item page styles', () => {
   it('uses wider desktop content surfaces and richer prose spacing', () => {
     expect(source).toContain('max-width: 82ch;');
-    expect(source).toContain('width: min(100%, 82rem);');
+    expect(source).toContain('width: min(100%, var(--shell-max-width, 82rem));');
     expect(source).toContain('.cms-article-sidebar');
     expect(source).toContain('.cms-article-toc');
     expect(source).toContain('.cms-content :global(> :first-child)');
@@ -13,7 +13,7 @@ describe('Content item page styles', () => {
     expect(source).toContain('.cms-content :global(.cms-code-block)');
     expect(source).toContain('.cms-content :global(.cms-code-block-copy)');
     expect(source).toContain('.cms-content :global(.token.keyword)');
-    expect(source).toContain('max-width: 1560px;');
+    expect(source).toContain('max-width: var(--shell-max-width, 1560px);');
   });
 
   it('is mobile-first and prevents horizontal overflow', () => {

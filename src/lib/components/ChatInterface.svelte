@@ -931,7 +931,7 @@
 	}
 
 	.chat-error {
-		max-width: 1200px;
+		max-width: var(--shell-max-width, 1200px);
 		width: 100%;
 		margin: 0 auto;
 		padding: var(--spacing-sm) var(--spacing-lg);
@@ -945,7 +945,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--spacing-lg);
-		max-width: 1200px;
+		max-width: var(--shell-max-width, 1200px);
 		width: 100%;
 		margin: 0 auto;
 	}
@@ -1134,7 +1134,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--spacing-sm);
-		max-width: 1200px;
+		max-width: var(--shell-max-width, 1200px);
 		margin: 0 auto var(--spacing-sm);
 		padding: 0 var(--spacing-xs);
 	}
@@ -1176,7 +1176,7 @@
 	}
 
 	.input-wrapper {
-		max-width: 1200px;
+		max-width: var(--shell-max-width, 1200px);
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;

@@ -109,7 +109,7 @@
 	}
 
 	.footer-container {
-		max-width: 1200px;
+		max-width: var(--shell-max-width, 1200px);
 		margin: 0 auto;
 	}
 

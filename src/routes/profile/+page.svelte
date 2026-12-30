@@ -260,7 +260,8 @@
 	}
 
 	.profile-container {
-		max-width: 48rem;
+		max-width: var(--shell-max-width, 48rem);
+		width: 100%;
 		margin: 0 auto;
 		padding: var(--spacing-xl);
 	}

@@ -214,9 +214,15 @@
 
 <style>
 	.cms-list-page {
-		max-width: 1720px;
+		max-width: var(--shell-max-width, 1720px);
 		margin: 0 auto;
 		padding: var(--spacing-xl) var(--spacing-md);
+	}
+
+	@media (min-width: 1025px) {
+		:global(html[data-layout='wide']) .cms-list-page {
+			padding-inline: var(--shell-gutter);
+		}
 	}
 
 	.cms-list-header {

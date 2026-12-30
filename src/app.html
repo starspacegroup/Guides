@@ -22,6 +22,17 @@
 				}
 
 				document.documentElement.setAttribute('data-theme', theme);
+
+				// The same rule as useNewLayout in src/lib/stores/interfaceChanges.ts.
+				try {
+					var choices = JSON.parse(localStorage.getItem('interface-changes')) || {};
+					var answer = (choices.answers || {})['full-width-desktop'];
+					if (answer === 'accepted' || (answer !== 'declined' && choices.preference === 'take')) {
+						document.documentElement.setAttribute('data-layout', 'wide');
+					}
+				} catch (_) {
+					// No stored choice: the layout stays.
+				}
 			})();
 		</script>
 		%sveltekit.head%
