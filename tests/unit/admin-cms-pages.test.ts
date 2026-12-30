@@ -6,6 +6,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const locals = { user: { id: 'o', isOwner: true, isAdmin: true } };
+
 describe('Admin CMS Dashboard Page Server', () => {
 	let mockFetch: ReturnType<typeof vi.fn>;
 	let load: any;
@@ -28,26 +30,28 @@ describe('Admin CMS Dashboard Page Server', () => {
 			json: async () => ({ types: mockTypes })
 		});
 
-		const result = await load({ fetch: mockFetch });
+		const result = await load({ locals, fetch: mockFetch });
 
 		expect(result.contentTypes).toEqual(mockTypes);
 		expect(mockFetch).toHaveBeenCalledWith('/api/cms/types');
 	});
 
-	it('should return empty array when fetch fails', async () => {
-		mockFetch.mockResolvedValue({ ok: false });
-
-		const result = await load({ fetch: mockFetch });
-
-		expect(result.contentTypes).toEqual([]);
+	it('passes on what the API said when it fails', async () => {
+		mockFetch.mockResolvedValue({
+			ok: false,
+			status: 503,
+			json: async () => ({ message: 'Database down' })
+		});
+		await expect(load({ locals, fetch: mockFetch })).rejects.toMatchObject({
+			status: 503,
+			body: { message: expect.stringContaining('Database down') }
+		});
 	});
 
-	it('should return empty array when fetch throws', async () => {
+	it('says so when the API cannot be reached', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
 		mockFetch.mockRejectedValue(new Error('Network error'));
-
-		const result = await load({ fetch: mockFetch });
-
-		expect(result.contentTypes).toEqual([]);
+		await expect(load({ locals, fetch: mockFetch })).rejects.toMatchObject({ status: 502 });
 	});
 
 	it('should return empty array when response has no types property', async () => {
@@ -56,7 +60,7 @@ describe('Admin CMS Dashboard Page Server', () => {
 			json: async () => ({})
 		});
 
-		const result = await load({ fetch: mockFetch });
+		const result = await load({ locals, fetch: mockFetch });
 
 		expect(result.contentTypes).toEqual([]);
 	});
@@ -92,13 +96,14 @@ describe('Admin CMS Type Management Page Server', () => {
 				ok: true,
 				json: async () => ({
 					items: mockItems,
-					totalItems: 1,
+					total: 1,
 					totalPages: 1,
 					page: 1
 				})
 			});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog')
@@ -119,6 +124,7 @@ describe('Admin CMS Type Management Page Server', () => {
 
 		await expect(
 			load({
+				locals,
 				fetch: mockFetch,
 				params: { type: 'nonexistent' },
 				url: new URL('http://localhost/admin/cms/nonexistent')
@@ -127,15 +133,20 @@ describe('Admin CMS Type Management Page Server', () => {
 	});
 
 	it('should throw when types fetch fails', async () => {
-		mockFetch.mockResolvedValueOnce({ ok: false });
+		mockFetch.mockResolvedValueOnce({
+			ok: false,
+			status: 503,
+			json: async () => ({ message: 'Database down' })
+		});
 
 		await expect(
 			load({
+				locals,
 				fetch: mockFetch,
 				params: { type: 'blog' },
 				url: new URL('http://localhost/admin/cms/blog')
 			})
-		).rejects.toThrow();
+		).rejects.toMatchObject({ status: 503 });
 	});
 
 	it('should pass status and search filters as query params', async () => {
@@ -156,13 +167,14 @@ describe('Admin CMS Type Management Page Server', () => {
 				ok: true,
 				json: async () => ({
 					items: [],
-					totalItems: 0,
+					total: 0,
 					totalPages: 1,
 					page: 1
 				})
 			});
 
 		await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog?status=published&search=hello')
@@ -197,7 +209,7 @@ describe('Admin CMS Type Management Page Server', () => {
 				ok: true,
 				json: async () => ({
 					items: [],
-					totalItems: 0,
+					total: 0,
 					totalPages: 1,
 					page: 1
 				})
@@ -208,6 +220,7 @@ describe('Admin CMS Type Management Page Server', () => {
 			});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog')
@@ -235,13 +248,14 @@ describe('Admin CMS Type Management Page Server', () => {
 				ok: true,
 				json: async () => ({
 					items: [],
-					totalItems: 0,
+					total: 0,
 					totalPages: 1,
 					page: 1
 				})
 			});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog')
@@ -269,20 +283,23 @@ describe('Admin CMS Type Management Page Server', () => {
 				ok: true,
 				json: async () => ({
 					items: [],
-					totalItems: 0,
+					total: 0,
 					totalPages: 1,
 					page: 1
 				})
 			})
 			.mockRejectedValueOnce(new Error('Tags fetch failed'));
+		vi.spyOn(console, 'error').mockImplementation(() => {});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog')
 		});
 
 		expect(result.tags).toEqual([]);
+		expect(result.tagsFailed).toBe(true);
 	});
 
 	it('should return correct filters object from URL', async () => {
@@ -303,13 +320,14 @@ describe('Admin CMS Type Management Page Server', () => {
 				ok: true,
 				json: async () => ({
 					items: [],
-					totalItems: 0,
+					total: 0,
 					totalPages: 1,
 					page: 1
 				})
 			});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog?status=draft&search=test')
@@ -318,7 +336,7 @@ describe('Admin CMS Type Management Page Server', () => {
 		expect(result.filters).toEqual({ status: 'draft', search: 'test' });
 	});
 
-	it('should handle items fetch failure with empty items', async () => {
+	it('does not show a failed item list as an empty one', async () => {
 		const mockType = {
 			id: 'type-1',
 			slug: 'blog',
@@ -333,17 +351,19 @@ describe('Admin CMS Type Management Page Server', () => {
 				json: async () => ({ types: [mockType] })
 			})
 			.mockResolvedValueOnce({
-				ok: false
+				ok: false,
+				status: 503,
+				json: async () => ({ message: 'Database down' })
 			});
 
-		const result = await load({
-			fetch: mockFetch,
-			params: { type: 'blog' },
-			url: new URL('http://localhost/admin/cms/blog')
-		});
-
-		expect(result.items).toEqual([]);
-		expect(result.totalItems).toBe(0);
+		await expect(
+			load({
+				locals,
+				fetch: mockFetch,
+				params: { type: 'blog' },
+				url: new URL('http://localhost/admin/cms/blog')
+			})
+		).rejects.toMatchObject({ status: 503 });
 	});
 
 	it('should pass page query param for pagination', async () => {
@@ -364,13 +384,14 @@ describe('Admin CMS Type Management Page Server', () => {
 				ok: true,
 				json: async () => ({
 					items: [],
-					totalItems: 25,
+					total: 25,
 					totalPages: 3,
 					page: 2
 				})
 			});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog' },
 			url: new URL('http://localhost/admin/cms/blog?page=2')
@@ -427,6 +448,7 @@ describe('Admin CMS Item Editor Page Server', () => {
 			});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog', item: 'item-1' },
 			url: new URL('http://localhost/admin/cms/blog/item-1')
@@ -454,6 +476,7 @@ describe('Admin CMS Item Editor Page Server', () => {
 		});
 
 		const result = await load({
+			locals,
 			fetch: mockFetch,
 			params: { type: 'blog', item: 'new' },
 			url: new URL('http://localhost/admin/cms/blog/new')

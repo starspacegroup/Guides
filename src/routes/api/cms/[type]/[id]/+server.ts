@@ -10,13 +10,12 @@ import { getContentTypeBySlug } from '$lib/services/cms';
 import { validateFields } from '$lib/cms/utils';
 import { keepOldAddress } from '$lib/server/moved-guides';
 import { recordRevision, type StoredGuide } from '$lib/server/revisions';
+import { requireAdmin } from '$lib/server/auth-guards';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ platform, locals, params }) => {
-	if (!locals.user) {
-		throw error(401, 'Unauthorized');
-	}
+	requireAdmin(locals);
 
 	const db = platform?.env?.DB;
 	if (!db) {
@@ -38,12 +37,7 @@ export const GET: RequestHandler = async ({ platform, locals, params }) => {
 };
 
 export const PUT: RequestHandler = async ({ platform, locals, params, request }) => {
-	if (!locals.user) {
-		throw error(401, 'Unauthorized');
-	}
-	if (!locals.user.isOwner && !locals.user.isAdmin) {
-		throw error(403, 'Forbidden');
-	}
+	const user = requireAdmin(locals);
 
 	const db = platform?.env?.DB;
 	if (!db) {
@@ -59,7 +53,7 @@ export const PUT: RequestHandler = async ({ platform, locals, params, request })
 			if (fieldErrors.length) throw error(400, fieldErrors.join(', '));
 		}
 
-		const editor = locals.user.id;
+		const editor = user.id;
 		let before: StoredGuide | undefined;
 		const item = await updateContentItem(db, params.id, {
 			title: body.title,
@@ -91,12 +85,7 @@ export const PUT: RequestHandler = async ({ platform, locals, params, request })
 };
 
 export const DELETE: RequestHandler = async ({ platform, locals, params }) => {
-	if (!locals.user) {
-		throw error(401, 'Unauthorized');
-	}
-	if (!locals.user.isOwner && !locals.user.isAdmin) {
-		throw error(403, 'Forbidden');
-	}
+	requireAdmin(locals);
 
 	const db = platform?.env?.DB;
 	if (!db) {

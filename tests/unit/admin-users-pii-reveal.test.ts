@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import UsersPage from '../../src/routes/admin/users/+page.svelte';
 
+const locals = { user: { id: 'o', isOwner: true, isAdmin: true } };
+
 const mockFetch = vi.fn();
 (globalThis as any).fetch = mockFetch;
 
@@ -95,25 +97,27 @@ describe('Admin users page load', () => {
 		const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ users: [] }) });
 
 		const revealed = await load({
+			locals,
 			fetch,
 			cookies: { get: vi.fn().mockReturnValue('1') }
 		} as any);
 		expect(revealed).toMatchObject({ piiRevealed: true });
 
 		const masked = await load({
+			locals,
 			fetch,
 			cookies: { get: vi.fn().mockReturnValue(undefined) }
 		} as any);
 		expect(masked).toMatchObject({ piiRevealed: false });
 	});
 
-	it('reports a masked state when the user list cannot be loaded', async () => {
+	it('ignores the reveal cookie of an admin who is not the owner', async () => {
 		const { load } = await import('../../src/routes/admin/users/+page.server');
-		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const result = await load({
-			fetch: vi.fn().mockRejectedValue(new Error('offline')),
+			locals: { user: { id: 'a', isAdmin: true, isOwner: false } },
+			fetch: vi.fn().mockResolvedValue({ ok: true, json: async () => ({ users: [] }) }),
 			cookies: { get: vi.fn().mockReturnValue('1') }
 		} as any);
-		expect(result).toEqual({ users: [], piiRevealed: false });
+		expect(result).toMatchObject({ piiRevealed: false });
 	});
 });

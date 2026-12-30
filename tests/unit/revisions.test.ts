@@ -31,6 +31,7 @@ const save = (db: unknown, row: { id: string; type: string }, body: unknown) =>
 const history = (db: unknown, row: { id: string; type: string }) => ({
 	platform: { env: { DB: db } },
 	locals: admin,
+	cookies: { get: () => undefined },
 	params: { item: row.id, type: row.type }
 });
 
@@ -98,7 +99,9 @@ describe.skipIf(!sqliteAvailable)('guide history', () => {
 				throw new Error('no table');
 			}
 		} as any;
-		await expect(recordRevision(broken, { id: 'x', fields: '{' } as any, null)).resolves.toBeUndefined();
+		await expect(
+			recordRevision(broken, { id: 'x', fields: '{' } as any, null)
+		).resolves.toBeUndefined();
 		const type = { slug: 's', settings: {} } as any;
 		await expect(
 			keepOldAddress(broken, type, { slug: 'a', status: 'published' }, { slug: 'b' })

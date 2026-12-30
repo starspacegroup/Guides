@@ -1,11 +1,16 @@
+import { requireAdmin } from '$lib/server/auth-guards';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ platform }) => {
+export const load: PageServerLoad = async ({ locals, platform }) => {
+	requireAdmin(locals);
+
 	// Fetch OAuth configuration from KV
 	let authConfig = null;
 	let adminId = null;
 	let adminUsername = null;
 	let resetRouteDisabled = false;
+	/** True when the values below are unknown, which is not the same as "not configured". */
+	let loadFailed = false;
 
 	if (platform?.env?.KV) {
 		try {
@@ -23,10 +28,12 @@ export const load: PageServerLoad = async ({ platform }) => {
 			resetRouteDisabled = (await platform.env.KV.get('reset_route_disabled')) === 'true';
 		} catch (err) {
 			console.error('Failed to fetch setup info from KV:', err);
+			loadFailed = true;
 		}
 	}
 
 	return {
+		loadFailed,
 		setupInfo: {
 			hasOAuthConfig: !!authConfig,
 			oauthProvider: authConfig?.provider || null,

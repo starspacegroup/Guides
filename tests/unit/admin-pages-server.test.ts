@@ -4,6 +4,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const locals = { user: { id: 'o', isOwner: true, isAdmin: true } };
+
 // Mock types for PageServerLoad
 interface MockLoadEvent {
 	fetch: ReturnType<typeof vi.fn>;
@@ -34,30 +36,26 @@ describe('Admin AI Keys Page Server', () => {
 			json: async () => ({ keys: mockKeys })
 		});
 
-		const result = await load({ fetch: mockFetch });
+		const result = await load({ locals, fetch: mockFetch });
 
 		expect(result.keys).toEqual(mockKeys);
 		expect(mockFetch).toHaveBeenCalledWith('/api/admin/ai-keys');
 	});
 
-	it('should return empty keys when fetch fails', async () => {
-		mockFetch.mockResolvedValue({
-			ok: false
-		});
-
-		const result = await load({ fetch: mockFetch });
-
-		expect(result.keys).toEqual([]);
-	});
-
-	it('should return empty keys when fetch throws error', async () => {
+	it('never shows a failure as an empty list', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-		mockFetch.mockRejectedValue(new Error('Network error'));
-
-		const result = await load({ fetch: mockFetch });
-
-		expect(result.keys).toEqual([]);
-		expect(consoleSpy).toHaveBeenCalledWith('Failed to load AI keys:', expect.any(Error));
+		const event = { locals, fetch: mockFetch, cookies: { get: vi.fn() } };
+		mockFetch.mockResolvedValueOnce({
+			ok: false,
+			status: 503,
+			json: async () => ({ message: 'Database down' })
+		});
+		await expect(load(event)).rejects.toMatchObject({
+			status: 503,
+			body: { message: 'Could not load the keys: Database down' }
+		});
+		mockFetch.mockRejectedValueOnce(new Error('Network error'));
+		await expect(load(event)).rejects.toMatchObject({ status: 502 });
 		consoleSpy.mockRestore();
 	});
 
@@ -67,7 +65,7 @@ describe('Admin AI Keys Page Server', () => {
 			json: async () => ({})
 		});
 
-		const result = await load({ fetch: mockFetch });
+		const result = await load({ locals, fetch: mockFetch });
 
 		expect(result.keys).toEqual([]);
 	});
@@ -97,30 +95,26 @@ describe('Admin Auth Keys Page Server', () => {
 			json: async () => ({ keys: mockKeys })
 		});
 
-		const result = await load({ fetch: mockFetch });
+		const result = await load({ locals, fetch: mockFetch });
 
 		expect(result.keys).toEqual(mockKeys);
 		expect(mockFetch).toHaveBeenCalledWith('/api/admin/auth-keys');
 	});
 
-	it('should return empty keys when fetch fails', async () => {
-		mockFetch.mockResolvedValue({
-			ok: false
-		});
-
-		const result = await load({ fetch: mockFetch });
-
-		expect(result.keys).toEqual([]);
-	});
-
-	it('should return empty keys when fetch throws error', async () => {
+	it('never shows a failure as an empty list', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-		mockFetch.mockRejectedValue(new Error('Network error'));
-
-		const result = await load({ fetch: mockFetch });
-
-		expect(result.keys).toEqual([]);
-		expect(consoleSpy).toHaveBeenCalledWith('Failed to load auth keys:', expect.any(Error));
+		const event = { locals, fetch: mockFetch, cookies: { get: vi.fn() } };
+		mockFetch.mockResolvedValueOnce({
+			ok: false,
+			status: 503,
+			json: async () => ({ message: 'Database down' })
+		});
+		await expect(load(event)).rejects.toMatchObject({
+			status: 503,
+			body: { message: 'Could not load the keys: Database down' }
+		});
+		mockFetch.mockRejectedValueOnce(new Error('Network error'));
+		await expect(load(event)).rejects.toMatchObject({ status: 502 });
 		consoleSpy.mockRestore();
 	});
 
@@ -130,7 +124,7 @@ describe('Admin Auth Keys Page Server', () => {
 			json: async () => ({})
 		});
 
-		const result = await load({ fetch: mockFetch });
+		const result = await load({ locals, fetch: mockFetch });
 
 		expect(result.keys).toEqual([]);
 	});
@@ -162,30 +156,26 @@ describe('Admin Users Page Server', () => {
 			json: async () => ({ users: mockUsers })
 		});
 
-		const result = await load({ fetch: mockFetch, cookies: mockCookies });
+		const result = await load({ locals, fetch: mockFetch, cookies: mockCookies });
 
 		expect(result.users).toEqual(mockUsers);
 		expect(mockFetch).toHaveBeenCalledWith('/api/admin/users');
 	});
 
-	it('should return empty users when fetch fails', async () => {
-		mockFetch.mockResolvedValue({
-			ok: false
-		});
-
-		const result = await load({ fetch: mockFetch, cookies: mockCookies });
-
-		expect(result.users).toEqual([]);
-	});
-
-	it('should return empty users when fetch throws error', async () => {
+	it('never shows a failure as an empty list', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-		mockFetch.mockRejectedValue(new Error('Network error'));
-
-		const result = await load({ fetch: mockFetch, cookies: mockCookies });
-
-		expect(result.users).toEqual([]);
-		expect(consoleSpy).toHaveBeenCalledWith('Failed to load users:', expect.any(Error));
+		const event = { locals, fetch: mockFetch, cookies: { get: vi.fn() } };
+		mockFetch.mockResolvedValueOnce({
+			ok: false,
+			status: 503,
+			json: async () => ({ message: 'Database down' })
+		});
+		await expect(load(event)).rejects.toMatchObject({
+			status: 503,
+			body: { message: 'Could not load the users: Database down' }
+		});
+		mockFetch.mockRejectedValueOnce(new Error('Network error'));
+		await expect(load(event)).rejects.toMatchObject({ status: 502 });
 		consoleSpy.mockRestore();
 	});
 
@@ -195,7 +185,7 @@ describe('Admin Users Page Server', () => {
 			json: async () => ({})
 		});
 
-		const result = await load({ fetch: mockFetch, cookies: mockCookies });
+		const result = await load({ locals, fetch: mockFetch, cookies: mockCookies });
 
 		expect(result.users).toEqual([]);
 	});

@@ -54,6 +54,10 @@
 	{total} views by probable people. Days are UTC. No cookies and no addresses are stored.
 </p>
 
+{#if summary.failed.length}
+	<p role="alert">Could not load: {summary.failed.join(', ')}. The rest of the page is right.</p>
+{/if}
+
 <nav aria-label="Time window">
 	{#each data.windows as days}
 		<a
@@ -67,15 +71,15 @@
 <dl>
 	<div>
 		<dt>Members</dt>
-		<dd>{summary.totals.users}</dd>
+		<dd>{summary.failed.includes('members') ? '—' : summary.totals.users}</dd>
 	</div>
 	<div>
 		<dt>Published guides</dt>
-		<dd>{summary.totals.published}</dd>
+		<dd>{summary.failed.includes('published guides') ? '—' : summary.totals.published}</dd>
 	</div>
 	<div>
 		<dt>Drafts</dt>
-		<dd>{summary.totals.drafts}</dd>
+		<dd>{summary.failed.includes('drafts') ? '—' : summary.totals.drafts}</dd>
 	</div>
 	{#each classes as [label, views]}
 		<div>
@@ -100,7 +104,7 @@
 			</li>
 		{/each}
 	</ol>
-{:else}
+{:else if !summary.failed.includes('views per day')}
 	<p>No views recorded yet.</p>
 {/if}
 

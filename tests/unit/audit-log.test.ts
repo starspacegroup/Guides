@@ -122,8 +122,9 @@ describe('audit detail', () => {
 		const entry = { actorLogin: 'a', action: 'x', summary: 's' };
 		expect(await recordAudit(broken, entry)).toBe(false);
 		expect(await recordAudit(undefined, entry)).toBe(false);
-		expect(await listAudit(broken, { actor: 'a', action: 'x' })).toEqual([]);
-		expect(await listAuditActions(broken)).toEqual([]);
+		// Reading is different: the owner must see that the log failed, not an empty one.
+		await expect(listAudit(broken, { actor: 'a', action: 'x' })).rejects.toThrow('no table');
+		await expect(listAuditActions(broken)).rejects.toThrow('no table');
 		const response = await auditAround(event(broken), async () => new Response('ok'));
 		expect(response.status).toBe(200);
 	});
@@ -159,6 +160,7 @@ describe.skipIf(!sqliteAvailable)('audit rows', () => {
 		const data = (await load({
 			locals: owner,
 			platform: { env: { DB: db } },
+			cookies: { get: () => undefined },
 			url: new URL('https://x.test/admin/audit?action=user.role_change')
 		} as any)) as any;
 		expect(data.rows).toHaveLength(1);

@@ -1,24 +1,13 @@
-import { PII_REVEAL_COOKIE } from '$lib/server/pii-mask';
+import { loadAdminJson } from '$lib/server/admin-load';
+import { requireAdmin } from '$lib/server/auth-guards';
+import { isPiiRevealed, PII_REVEAL_COOKIE } from '$lib/server/pii-mask';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch, cookies }) => {
-	const piiRevealed = cookies.get(PII_REVEAL_COOKIE) === '1';
-
-	try {
-		const response = await fetch('/api/admin/users');
-		if (response.ok) {
-			const data = await response.json();
-			return {
-				users: data.users || [],
-				piiRevealed
-			};
-		}
-	} catch (error) {
-		console.error('Failed to load users:', error);
-	}
-
+export const load: PageServerLoad = async ({ locals, fetch, cookies }) => {
+	const user = requireAdmin(locals);
+	const data = await loadAdminJson(fetch, '/api/admin/users', 'the users');
 	return {
-		users: [],
-		piiRevealed: false
+		users: data.users || [],
+		piiRevealed: isPiiRevealed(user, cookies.get(PII_REVEAL_COOKIE))
 	};
 };

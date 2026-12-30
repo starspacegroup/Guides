@@ -1,50 +1,30 @@
+import { loadAdminJson, loadTags } from '$lib/server/admin-load';
+import { requireAdmin } from '$lib/server/auth-guards';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch, params }) => {
-  const typeSlug = params.type;
-  const itemId = params.item;
-  const isCreateMode = itemId === 'new';
+export const load: PageServerLoad = async ({ locals, fetch, params }) => {
+	requireAdmin(locals);
+	const typeSlug = params.type;
+	const itemId = params.item;
+	const isCreateMode = itemId === 'new';
 
-  const typesRes = await fetch('/api/cms/types');
-  if (!typesRes.ok) {
-    throw error(500, 'Failed to load content types');
-  }
+	const typesData = await loadAdminJson(fetch, '/api/cms/types', 'the sections');
+	const contentType = typesData.types?.find((type: any) => type.slug === typeSlug);
+	if (!contentType) {
+		throw error(404, `Content type "${typeSlug}" not found`);
+	}
 
-  const typesData = await typesRes.json();
-  const contentType = typesData.types?.find((type: any) => type.slug === typeSlug);
-  if (!contentType) {
-    throw error(404, `Content type "${typeSlug}" not found`);
-  }
+	let item = null;
+	if (!isCreateMode) {
+		const itemPayload = await loadAdminJson(fetch, `/api/cms/${typeSlug}/${itemId}`, 'the guide');
+		item = itemPayload.item ?? null;
+	}
 
-  let item = null;
-  if (!isCreateMode) {
-    const itemRes = await fetch(`/api/cms/${typeSlug}/${itemId}`);
-    if (!itemRes.ok) {
-      throw error(itemRes.status === 404 ? 404 : 500, 'Failed to load content item');
-    }
-
-    const itemPayload = await itemRes.json();
-    item = itemPayload.item ?? null;
-  }
-
-  let tags: any[] = [];
-  if (contentType.settings?.hasTags) {
-    try {
-      const tagsRes = await fetch(`/api/cms/${typeSlug}/tags`);
-      if (tagsRes.ok) {
-        const tagsData = await tagsRes.json();
-        tags = tagsData.tags || [];
-      }
-    } catch {
-      // Tags are optional for the editor route.
-    }
-  }
-
-  return {
-    contentType,
-    item,
-    tags,
-    isCreateMode
-  };
+	return {
+		contentType,
+		item,
+		...(await loadTags(fetch, contentType)),
+		isCreateMode
+	};
 };
