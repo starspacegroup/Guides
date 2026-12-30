@@ -85,7 +85,7 @@ Tables (from `migrations/`): `users`, `sessions`, `oauth_accounts`, `chat_messag
 
 ### Auth
 
-Custom cookie-session auth, not a framework flow (`@auth/sveltekit` is installed but the live path is hand-rolled): `src/hooks.server.ts` verifies the signed `session` cookie, resolves its hashed D1 session, and loads `event.locals.user`; missing or invalid auth dependencies fail closed. Shared OAuth transaction and callback orchestration lives in `src/lib/server/oauth-flow.ts`, with provider routes under `src/routes/api/auth/`. Client IDs/secrets come from environment bindings or owner-managed KV configuration. `GITHUB_OWNER_ID` in `wrangler.toml` vars designates the owner/admin. Discord login follows the shared identity policy in `docs/DISCORD_LOGIN.md` (verified-only email matching, `@discord.local` placeholders, avatar from Discord's CDN only, `users.email_verified_at` / `last_login_at`); the pure rules are `src/lib/utils/discord-identity.ts`, applied by `src/lib/server/discord-profile.ts`.
+Custom cookie-session auth, not a framework flow (`@auth/sveltekit` is installed but the live path is hand-rolled): `src/hooks.server.ts` verifies the signed `session` cookie, resolves its hashed D1 session, and loads `event.locals.user`; missing or invalid auth dependencies fail closed, and only a bad signature or a missing session row deletes the cookie. Shared OAuth transaction and callback orchestration lives in `src/lib/server/oauth-flow.ts`, with provider routes under `src/routes/api/auth/`. Client IDs/secrets come from environment bindings or owner-managed KV configuration. `GITHUB_OWNER_ID` (or `github_owner_id` in KV, written by `/setup`) designates the owner, by numeric GitHub id only: a user name never grants ownership. Discord login follows the shared identity policy in `docs/DISCORD_LOGIN.md` (verified-only email matching, `@discord.local` placeholders, avatar from Discord's CDN only, `users.email_verified_at` / `last_login_at`); the pure rules are `src/lib/utils/discord-identity.ts`, applied by `src/lib/server/discord-profile.ts`.
 
 ### Testing layout
 
@@ -104,7 +104,11 @@ This repo lives in a workspace of independent git repos:
 
 - `src/hooks.server.ts` runs, outermost first: security headers, usage meter, canonical host, cross-site write guard, admin redirects (404 only), Markdown negotiation, audit log, auth, page-view counts.
 - An open page takes a new deploy by itself (`src/lib/updates/`, `UpdateWatcher.svelte`; rules in dirac `docs/in-app-updates.md`). Mark unsaved state that no field shows with `data-unsaved`. The API must accept the previous build, and migrations add before they remove.
-- Stored OAuth client secrets and AI keys are sealed (`src/lib/server/secret-store.ts`). Read them only through `readRecordWithSecret` or `getAuthProviderCredentials`. Set `ENCRYPTION_KEY` (base64 of 32 bytes) as a secret; without it they are stored unsealed. Code older than this cannot read sealed values.
+- Stored OAuth client secrets and AI keys are sealed (`src/lib/server/secret-store.ts`). Read them only through `readRecordWithSecret` or `getAuthProviderCredentials`. Set `ENCRYPTION_KEY` (base64 of 32 bytes) as a secret; without it saving a secret is refused with a 503, and values stored earlier in plain text still read. Code older than this cannot read sealed values.
+- Guards: call `requireAdmin` or `requireOwner` (`src/lib/server/auth-guards.ts`) first in every admin load, form action and API handler. The layout guard does not cover `__data.json`. `tests/unit/admin-load-guards.test.ts` fails for an admin page without one.
+- A failed admin load throws (`src/lib/server/admin-load.ts`) or returns a flag the page shows. It never returns an empty list.
+- Public pages return only the fields named in `src/lib/server/public-content.ts`.
+- The role gate and the rate limiter are proved in `dafny/` and compiled to `src/lib/server/generated/` (never edit those). After a change to a `.dfy` file run `node scripts/build-dafny.mjs`; `--check` only verifies and compares.
 - A new admin write route needs a rule in `AUDIT_RULES` (`src/lib/server/audit.ts`).
 - Stats are daily counters with no cookies or addresses: `/admin/stats`, and `/api/stats/summary` with the owner-issued token. Old rows are pruned when the stats page is opened.
 - Rate limits live in `src/lib/server/request-limit.ts`.
