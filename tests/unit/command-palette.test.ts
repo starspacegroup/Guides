@@ -4,7 +4,9 @@ import { themePreference } from '../../src/lib/stores/theme';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CommandPalette from '../../src/lib/components/CommandPalette.svelte';
 
-vi.mock('svelte', () => import('../../node_modules/svelte/src/runtime/index.js'));
+vi.mock('svelte', async () => ({
+	...(await vi.importActual<object>('../../node_modules/svelte/src/runtime/index.js'))
+}));
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 

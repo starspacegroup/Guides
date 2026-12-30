@@ -964,17 +964,6 @@
 	}
 
 	/* ─── Modal ─────────────────────────────────────────────────────────────── */
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		background: var(--color-overlay);
-		display: flex;
-		align-items: flex-start;
-		justify-content: center;
-		padding: var(--spacing-xl);
-		overflow-y: auto;
-		z-index: 1000;
-	}
 
 	.modal-content {
 		background: var(--color-background);
@@ -1258,9 +1247,6 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 
-		.modal-overlay {
-			padding: var(--spacing-sm);
-		}
 
 		.modal-content {
 			margin: var(--spacing-sm) 0;

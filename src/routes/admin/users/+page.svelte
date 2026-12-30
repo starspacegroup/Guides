@@ -796,16 +796,6 @@
 		pointer-events: none;
 	}
 
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		background: var(--color-overlay);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-		padding: var(--spacing-lg);
-	}
 
 	.modal {
 		background: var(--color-surface);

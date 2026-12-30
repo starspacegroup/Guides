@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DialogHarness from '../fixtures/DialogHarness.svelte';
 
-vi.mock('svelte', () => import('../../node_modules/svelte/src/runtime/index.js'));
+vi.mock('svelte', async () => ({
+	...(await vi.importActual<object>('../../node_modules/svelte/src/runtime/index.js'))
+}));
 
 afterEach(() => {
 	cleanup();

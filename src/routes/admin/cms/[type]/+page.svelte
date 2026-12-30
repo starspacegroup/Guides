@@ -49,10 +49,10 @@
 		leavePastEnd();
 	}
 
-	function pageHref(page: number): string {
+	function pageHref(page: number, status = statusFilter, search = searchQuery): string {
 		const params = new URLSearchParams();
-		if (statusFilter) params.set('status', statusFilter);
-		if (searchQuery) params.set('search', searchQuery);
+		if (status) params.set('status', status);
+		if (search) params.set('search', search);
 		if (page > 1) params.set('page', String(page));
 		const query = params.toString();
 		return `/admin/cms/${contentType.slug}${query ? `?${query}` : ''}`;
@@ -847,7 +847,7 @@
 			<div class="pagination">
 				{#each Array(totalPages) as _, i}
 					<a
-						href={(statusFilter, searchQuery, pageHref(i + 1))}
+						href={pageHref(i + 1, statusFilter, searchQuery)}
 						class="pagination-btn"
 						class:active={currentPage === i + 1}
 					>
@@ -1751,17 +1751,6 @@
 	}
 
 	/* Modal */
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		background: var(--color-overlay);
-		display: flex;
-		align-items: flex-start;
-		justify-content: center;
-		padding: var(--spacing-2xl);
-		z-index: 1000;
-		overflow-y: auto;
-	}
 
 	.modal {
 		background: var(--color-background);
