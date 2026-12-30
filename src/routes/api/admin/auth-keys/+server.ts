@@ -1,5 +1,5 @@
 import { requireOwner } from '$lib/server/auth-guards';
-import { authConfigSpec, sealRecordSecret } from '$lib/server/secret-store';
+import { authConfigSpec, rethrowSecretError, sealRecordSecret } from '$lib/server/secret-store';
 import {
 	AUTH_PROVIDERS,
 	isAuthProvider,
@@ -24,6 +24,8 @@ export const GET: RequestHandler = async ({ platform, locals }) => {
 					type: 'oauth',
 					clientId: config.clientId,
 					createdAt: config.createdAt,
+					clientSecretConfigured: config.clientSecretConfigured,
+					clientSecretLast4: config.clientSecretLast4,
 					isSetupKey: provider === 'github'
 				});
 			} catch (parseError) {
@@ -77,11 +79,14 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 				provider: input.provider,
 				type: input.type,
 				clientId: input.clientId,
-				createdAt
+				createdAt,
+				clientSecretConfigured: true,
+				clientSecretLast4: (config as Record<string, unknown>).clientSecretLast4 ?? null
 			}
 		});
 	} catch (err) {
 		if (isHttpError(err)) throw err;
+		rethrowSecretError(err);
 		throw error(500, 'Failed to create authentication key');
 	}
 };

@@ -2,14 +2,16 @@
  * Where the encryption key comes from, and the helpers every secret-bearing KV
  * record goes through (AI provider keys, OAuth client secrets).
  *
- * The only key source is `ENCRYPTION_KEY` (a secret). Without it, values are
- * stored as they are. NebulaKit also generates a key and keeps it in KV; Guides
- * does not, because KV is eventually consistent: two locations can each mint a
- * key, one overwrites the other, and secrets sealed with the first are lost.
+ * The only key source is `ENCRYPTION_KEY` (a secret). Without it, or with a
+ * malformed one, nothing is written: sealing throws, and `rethrowSecretError`
+ * turns that into a 503 that names the setting. Values saved in plaintext by an
+ * older version still read, and are sealed on the first read with a key.
  *
- * A malformed `ENCRYPTION_KEY` is an error, never a reason to fall back to
- * plaintext.
+ * NebulaKit also generates a key and keeps it in KV; Guides does not, because KV
+ * is eventually consistent: two locations can each mint a key, one overwrites
+ * the other, and secrets sealed with the first are lost.
  */
+import { error } from '@sveltejs/kit';
 import {
 	SecretBoxError,
 	createSecretBox,
@@ -24,7 +26,7 @@ export const AUTH_CONFIG_PURPOSE = 'auth-config';
 export type SecretStatus = 'ok' | 'legacy' | 'undecryptable' | 'missing';
 
 export interface EncryptionStatus {
-	/** `operator`: ENCRYPTION_KEY set. `none`: values are stored unsealed. */
+	/** `operator`: ENCRYPTION_KEY set. `none`: new secrets are refused. */
 	mode: 'operator' | 'none';
 	previousKeys: number;
 }
@@ -53,7 +55,7 @@ export async function getEncryptionStatus(
 	return { mode: env?.ENCRYPTION_KEY?.trim() ? 'operator' : 'none', previousKeys };
 }
 
-/** Seal a new secret with the current key. Returns it unchanged when there is no key. */
+/** Seal a new secret with the current key. Throws when there is no usable key: never plaintext. */
 export async function sealSecret(
 	platform: App.Platform | undefined,
 	purpose: string,
@@ -61,7 +63,20 @@ export async function sealSecret(
 	plaintext: string
 ): Promise<string> {
 	const box = await getSecretBox(platform);
-	return box ? box.seal(plaintext, purpose, recordId) : plaintext;
+	if (!box) {
+		throw new SecretBoxError(
+			'missing-key',
+			'ENCRYPTION_KEY is not set. Generate one with: openssl rand -base64 32'
+		);
+	}
+	return box.seal(plaintext, purpose, recordId);
+}
+
+/** For a route's catch block: a key problem becomes a 503 that says what to fix. */
+export function rethrowSecretError(err: unknown): void {
+	if (!(err instanceof SecretBoxError)) return;
+	const detail = err.message.replace(/^Encryption key/, 'ENCRYPTION_KEY');
+	throw error(503, `The secret was not saved. ${detail}`);
 }
 
 export interface RevealedSecret {
@@ -141,12 +156,17 @@ export async function ensureRecordSealed<T extends Rec>(
 	return sealRecordSecret(platform, record, spec, current);
 }
 
-/** Drop the secret from a record that is about to leave the server. */
+/**
+ * Drop the secret from a record that is about to leave the server. What stays is whether one is
+ * stored, and its last four characters (null when unknown or when the secret is short).
+ */
 export function redactRecord(record: Rec, spec: SecretField): Rec {
-	const { [spec.field]: stored, ...rest } = record;
+	const { [spec.field]: stored, [spec.hintField]: hint, ...rest } = record;
+	const legacy = typeof stored === 'string' && !isSecretEnvelope(stored) ? stored : '';
 	return {
 		...rest,
-		[`${spec.field}Configured`]: typeof stored === 'string' && stored !== ''
+		[`${spec.field}Configured`]: typeof stored === 'string' && stored !== '',
+		[spec.hintField]: typeof hint === 'string' ? hint : legacy ? secretHint(legacy) : null
 	};
 }
 

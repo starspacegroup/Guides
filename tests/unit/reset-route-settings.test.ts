@@ -5,20 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * TDD: Testing the admin endpoint to toggle reset route
  */
 
-// Mock SvelteKit
-vi.mock('@sveltejs/kit', () => ({
-	error: (status: number, message: string) => {
-		const err = new Error(message) as Error & { status: number; body: { message: string } };
-		err.status = status;
-		err.body = { message };
-		throw err;
-	},
-	json: (data: unknown) =>
-		new Response(JSON.stringify(data), {
-			headers: { 'Content-Type': 'application/json' }
-		})
-}));
-
 describe('Reset Route Settings API', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -41,7 +27,7 @@ describe('Reset Route Settings API', () => {
 			).rejects.toMatchObject({ status: 403 });
 		});
 
-		it('should return 403 when no user is present', async () => {
+		it('should return 401 when no user is present', async () => {
 			const { POST } = await import('../../src/routes/api/admin/settings/reset-route/+server');
 
 			const mockRequest = {
@@ -54,7 +40,7 @@ describe('Reset Route Settings API', () => {
 					locals: {},
 					platform: { env: { KV: {} } }
 				} as any)
-			).rejects.toMatchObject({ status: 403 });
+			).rejects.toMatchObject({ status: 401 });
 		});
 
 		it('should return 500 when KV is not available', async () => {

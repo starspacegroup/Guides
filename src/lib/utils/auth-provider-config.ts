@@ -1,4 +1,4 @@
-import { authConfigSpec, readRecordWithSecret } from '$lib/server/secret-store';
+import { authConfigSpec, readRecordWithSecret, redactRecord } from '$lib/server/secret-store';
 import type { OAuthProvider } from './oauth-state';
 
 export const AUTH_PROVIDERS = ['github', 'discord'] as const satisfies readonly OAuthProvider[];
@@ -8,6 +8,8 @@ export interface AuthProviderConfig {
 	provider: OAuthProvider;
 	clientId: string;
 	clientSecret: string;
+	/** Last four characters of the secret, for display. Absent on old records. */
+	clientSecretLast4?: string;
 	createdAt: string;
 	updatedAt: string;
 	updatedBy?: string;
@@ -17,6 +19,8 @@ export interface AuthProviderSummary {
 	id: string;
 	clientId: string;
 	createdAt: string;
+	clientSecretConfigured: boolean;
+	clientSecretLast4: string | null;
 }
 
 export function isAuthProvider(value: unknown): value is OAuthProvider {
@@ -52,6 +56,9 @@ export function parseAuthProviderConfig(value: string): AuthProviderConfig | nul
 		clientSecret: config.clientSecret,
 		createdAt: config.createdAt,
 		updatedAt: config.updatedAt,
+		...(typeof config.clientSecretLast4 === 'string'
+			? { clientSecretLast4: config.clientSecretLast4 }
+			: {}),
 		...(typeof config.updatedBy === 'string' ? { updatedBy: config.updatedBy } : {})
 	};
 }
@@ -64,10 +71,13 @@ export async function readAuthProviderSummary(
 	if (!stored) return null;
 	const config = parseConfigRecord(stored);
 	if (typeof config.id !== 'string' || typeof config.clientId !== 'string') return null;
+	const secret = redactRecord(config, authConfigSpec(provider));
 	return {
 		id: config.id,
 		clientId: config.clientId,
-		createdAt: typeof config.createdAt === 'string' ? config.createdAt : ''
+		createdAt: typeof config.createdAt === 'string' ? config.createdAt : '',
+		clientSecretConfigured: secret.clientSecretConfigured === true,
+		clientSecretLast4: secret.clientSecretLast4 as string | null
 	};
 }
 

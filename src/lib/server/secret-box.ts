@@ -27,7 +27,7 @@ const ENVELOPE = /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,}$/;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export type SecretBoxErrorCode = 'invalid-key' | 'bad-envelope' | 'decrypt-failed';
+export type SecretBoxErrorCode = 'missing-key' | 'invalid-key' | 'bad-envelope' | 'decrypt-failed';
 
 export class SecretBoxError extends Error {
 	constructor(
@@ -64,7 +64,7 @@ export function fromBase64Url(value: string): Uint8Array {
 	return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-/** A fresh 32-byte root key, base64 encoded. What `generate-encryption-key` prints. */
+/** A fresh 32-byte root key, base64 encoded. Same shape as `openssl rand -base64 32`. */
 export function generateEncryptionKey(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(KEY_BYTES));
 	return btoa(String.fromCharCode(...bytes));
@@ -81,7 +81,7 @@ export function parseEncryptionKey(value: string): Uint8Array {
 	if (bytes.length !== KEY_BYTES) {
 		throw new SecretBoxError(
 			'invalid-key',
-			`Encryption key must decode to ${KEY_BYTES} bytes (got ${bytes.length}). Generate one with: bun run generate:encryption-key`
+			`Encryption key must decode to ${KEY_BYTES} bytes (got ${bytes.length}). Generate one with: openssl rand -base64 32`
 		);
 	}
 	return bytes;

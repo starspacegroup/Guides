@@ -1,12 +1,16 @@
-import { aiKeySpec, sealRecordSecret } from '$lib/server/secret-store';
-import { error, json } from '@sveltejs/kit';
+import { requireOwner } from '$lib/server/auth-guards';
+import {
+	aiKeySpec,
+	redactRecord,
+	rethrowSecretError,
+	sealRecordSecret
+} from '$lib/server/secret-store';
+import { error, isHttpError, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 // GET - List all AI keys
 export const GET: RequestHandler = async ({ platform, locals }) => {
-	if (!locals.user?.isOwner) {
-		throw error(403, 'Admin access required');
-	}
+	requireOwner(locals);
 
 	try {
 		if (!platform?.env?.KV) {
@@ -26,10 +30,8 @@ export const GET: RequestHandler = async ({ platform, locals }) => {
 		for (const keyId of keyIds) {
 			const keyData = await platform.env.KV.get(`ai_key:${keyId}`);
 			if (keyData) {
-				const key = JSON.parse(keyData);
-				// Don't send the actual API key to the frontend
-				delete key.apiKey;
-				keys.push(key);
+				// Never the key itself: only whether there is one, and its last four characters
+				keys.push(redactRecord(JSON.parse(keyData), aiKeySpec(keyId)));
 			}
 		}
 
@@ -42,9 +44,7 @@ export const GET: RequestHandler = async ({ platform, locals }) => {
 
 // POST - Create new AI key
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
-	if (!locals.user?.isOwner) {
-		throw error(403, 'Admin access required');
-	}
+	requireOwner(locals);
 
 	try {
 		const data = await request.json();
@@ -68,7 +68,6 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 			provider: data.provider,
 			// Support both single model and models array for backwards compatibility
 			models: data.models || (data.model ? [data.model] : []),
-			apiKey: data.apiKey, // Store the API key
 			enabled: data.enabled !== undefined ? data.enabled : true, // Default to enabled
 			voiceEnabled: data.voiceEnabled ?? false, // Voice chat disabled by default
 			// Support both single voiceModel and voiceModels array
@@ -86,15 +85,10 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 		keyIds.push(id);
 		await platform.env.KV.put('ai_keys_list', JSON.stringify(keyIds));
 
-		// Return key without apiKey field
-		const responseKey = { ...newKey };
-		delete responseKey.apiKey;
-
-		return json({ success: true, key: responseKey });
+		return json({ success: true, key: redactRecord(stored, aiKeySpec(id)) });
 	} catch (err) {
-		if (err instanceof Error && 'status' in err) {
-			throw err;
-		}
+		if (isHttpError(err)) throw err;
+		rethrowSecretError(err);
 		console.error('Failed to create AI key:', err);
 		throw error(500, 'Failed to create AI provider key');
 	}

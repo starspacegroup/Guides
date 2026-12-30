@@ -114,7 +114,8 @@
 				}
 				closeForm();
 			} else {
-				errors.submit = 'Failed to save key';
+				const body = await response.json().catch(() => null);
+				errors.submit = body?.message || 'Failed to save key';
 			}
 		} catch (error) {
 			errors.submit = 'An error occurred while saving';
@@ -162,10 +163,7 @@
 	}
 </script>
 
-<SharingMeta
-	title="Authentication Keys - Admin"
-	noindex={true}
-/>
+<SharingMeta title="Authentication Keys - Admin" noindex={true} />
 
 <div class="auth-keys-page">
 	<header class="page-header">

@@ -5,8 +5,9 @@
 # Get these from https://github.com/settings/developers
 GITHUB_CLIENT_ID=your_github_client_id_here
 GITHUB_CLIENT_SECRET=your_github_client_secret_here
-# GITHUB_OWNER_ID=your_github_user_id_here
-GITHUB_OWNER_username=your_github_user_id_here
+# The numeric id of the owner's GitHub account (https://api.github.com/users/YOUR_USERNAME).
+# A user name does not work here: names can change hands.
+GITHUB_OWNER_ID=your_github_user_id_here
 
 # Discord OAuth Configuration
 # Get these from https://discord.com/developers/applications
@@ -16,7 +17,9 @@ DISCORD_CLIENT_SECRET=your_discord_client_secret_here
 # Note: .dev.vars is gitignored and should never be committed
 # These values are used by `wrangler dev` for local development
 
-# Optional. Base64 of 32 random bytes (openssl rand -base64 32): encrypts stored OAuth and AI secrets.
-# ENCRYPTION_KEY=
+# Encrypts the OAuth and AI secrets that the admin pages save. Required to save one: without it they
+# are refused, never stored in plain text. Base64 of 32 random bytes. Make your own, per environment,
+# and replace the placeholder: openssl rand -base64 32
+ENCRYPTION_KEY=your-base64-encryption-key
 # Optional. Email or https URL, published at /.well-known/security.txt.
 # SECURITY_CONTACT=

@@ -65,7 +65,9 @@ describe('provider credential configuration', () => {
 		expect(await readAuthProviderSummary({ get } as any, 'github')).toEqual({
 			id: 'summary',
 			clientId: 'client',
-			createdAt: 'now'
+			createdAt: 'now',
+			clientSecretConfigured: false,
+			clientSecretLast4: null
 		});
 		expect(() => parseAuthProviderConfig('null')).toThrow(TypeError);
 		for (const stored of ['{"id":1,"clientId":"client"}', '{"id":"id","clientId":1}']) {
@@ -135,7 +137,12 @@ describe('auth key collection routes', () => {
 		const put = vi.fn();
 		const response = await createAuthKey({
 			locals: owner,
-			platform: { env: { ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', KV: { put, get: vi.fn() } } },
+			platform: {
+				env: {
+					ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+					KV: { put, get: vi.fn() }
+				}
+			},
 			request: {
 				json: async () => ({
 					name: 'Discord',
