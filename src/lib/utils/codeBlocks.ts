@@ -60,7 +60,7 @@ function getLexer(definition: CodeLanguageDefinition): Lexer {
 	// The rest of the opening line is code; the lines up to the tag are text.
 	const heredoc =
 		'(?<![\\p{L}\\p{N}_<])(?<opener><<-?[ \\t]*(?<quote>["\']?)(?<tag>[A-Za-z_]\\w*)\\k<quote>)' +
-		'(?<first>(?:(?!\\)\\))[^\\n])*)\\n' +
+		'(?<first>(?:(?!\\)\\))[^\\n]){0,200})\\n' +
 		'(?<body>[\\s\\S]*?(?:^[ \\t]*\\k<tag>$|(?![\\s\\S])))';
 	const parts = [
 		comments.length ? `(?<comment>${comments.join('|')})` : '',
