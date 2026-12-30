@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import { fieldName } from '$lib/utils/form-fields';
 	import { onMount } from 'svelte';
 
 	let formData = {
@@ -193,15 +194,16 @@
 			</div>
 		{/if}
 
-		<form on:submit|preventDefault={handleSubmit} class="setup-form">
+		<form method="POST" on:submit|preventDefault={handleSubmit} class="setup-form">
 			<div class="form-group">
-				<label for="setupSecret">
+				<label for={fieldName('setupSecret')}>
 					Setup Secret
 					<span class="required" aria-label="required">*</span>
 				</label>
 				<input
 					type="password"
-					id="setupSecret"
+					id={fieldName('setupSecret')}
+					name={fieldName('setupSecret')}
 					bind:value={formData.setupSecret}
 					class:error={errors.setupSecret}
 					placeholder="Value configured as SETUP_SECRET"
@@ -211,13 +213,14 @@
 			</div>
 			{#if !hasExistingConfig}
 				<div class="form-group">
-					<label for="clientId">
+					<label for={fieldName('clientId')}>
 						GitHub Client ID
 						<span class="required" aria-label="required">*</span>
 					</label>
 					<input
 						type="text"
-						id="clientId"
+						id={fieldName('clientId')}
+						name={fieldName('clientId')}
 						bind:value={formData.clientId}
 						class:error={errors.clientId}
 						placeholder="Enter your GitHub OAuth Client ID"
@@ -229,13 +232,14 @@
 				</div>
 
 				<div class="form-group">
-					<label for="clientSecret">
+					<label for={fieldName('clientSecret')}>
 						GitHub Client Secret
 						<span class="required" aria-label="required">*</span>
 					</label>
 					<input
 						type="password"
-						id="clientSecret"
+						id={fieldName('clientSecret')}
+						name={fieldName('clientSecret')}
 						bind:value={formData.clientSecret}
 						class:error={errors.clientSecret}
 						placeholder="Enter your GitHub OAuth Client Secret"
@@ -249,10 +253,11 @@
 				<details class="oauth-override">
 					<summary>Update OAuth credentials (optional)</summary>
 					<div class="form-group">
-						<label for="clientId">GitHub Client ID</label>
+						<label for={fieldName('clientId')}>GitHub Client ID</label>
 						<input
 							type="text"
-							id="clientId"
+							id={fieldName('clientId')}
+							name={fieldName('clientId')}
 							bind:value={formData.clientId}
 							placeholder="Leave empty to keep existing"
 							disabled={loading}
@@ -260,10 +265,11 @@
 					</div>
 
 					<div class="form-group">
-						<label for="clientSecret">GitHub Client Secret</label>
+						<label for={fieldName('clientSecret')}>GitHub Client Secret</label>
 						<input
 							type="password"
-							id="clientSecret"
+							id={fieldName('clientSecret')}
+							name={fieldName('clientSecret')}
 							bind:value={formData.clientSecret}
 							placeholder="Leave empty to keep existing"
 							disabled={loading}
@@ -273,13 +279,14 @@
 			{/if}
 
 			<div class="form-group">
-				<label for="adminGithubUsername">
+				<label for={fieldName('adminGithubUsername')}>
 					Admin GitHub Username
 					<span class="required" aria-label="required">*</span>
 				</label>
 				<input
 					type="text"
-					id="adminGithubUsername"
+					id={fieldName('adminGithubUsername')}
+					name={fieldName('adminGithubUsername')}
 					bind:value={formData.adminGithubUsername}
 					class:error={errors.adminGithubUsername}
 					placeholder="e.g. octocat"

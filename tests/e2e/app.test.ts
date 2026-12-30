@@ -142,20 +142,9 @@ test.describe('Authentication', () => {
 		await expect(page).toHaveURL('/auth/signup');
 	});
 
-	test('should validate email format', async ({ page }) => {
+	test('sign-in page offers providers, and no password form', async ({ page }) => {
 		await page.goto('/auth/login');
-
-		const emailInput = page.locator('input[type="email"]');
-		const submitButton = page.locator('button[type="submit"]');
-
-		await emailInput.fill('invalid-email');
-		await submitButton.click();
-
-		// Check for HTML5 validation state
-		const validationMessage = await emailInput.evaluate(
-			(el: HTMLInputElement) => el.validationMessage
-		);
-		expect(validationMessage).toBeTruthy();
+		await expect(page.getByRole('heading', { name: 'Welcome Back' })).toBeVisible();
+		await expect(page.locator('form, input[type="password"]')).toHaveCount(0);
 	});
 });
-
