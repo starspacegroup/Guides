@@ -57,17 +57,25 @@ function getLexer(definition: CodeLanguageDefinition): Lexer {
 	];
 	const strings = (definition.strings ?? []).map((quote) => stringPattern(quote, definition));
 	const wordTail = definition.hyphenated ? '[\\p{L}\\p{N}_$-]*' : '[\\p{L}\\p{N}_$]*';
+	// The rest of the opening line is code; the lines up to the tag are text.
+	const heredoc =
+		'(?<![\\p{L}\\p{N}_<])(?<opener><<-?[ \\t]*(?<quote>["\']?)(?<tag>[A-Za-z_]\\w*)\\k<quote>)' +
+		'(?<first>(?:(?!\\)\\))[^\\n])*)\\n' +
+		'(?<body>[\\s\\S]*?(?:^[ \\t]*\\k<tag>$|(?![\\s\\S])))';
 	const parts = [
 		comments.length ? `(?<comment>${comments.join('|')})` : '',
+		definition.heredocs ? heredoc : '',
+		definition.escapes ? '(?<escape>\\\\[\\s\\S])' : '',
 		strings.length ? `(?<string>${strings.join('|')})` : '',
 		`(?<word>[\\p{L}_$]${wordTail})`,
-		'(?<number>\\p{N}+(?:\\.\\p{N}+)?(?![\\p{L}\\p{N}_$]))'
+		// With its fraction, exponent and unit: 1.5e-3, 0x1F, 0.5rem, 100%.
+		'(?<number>\\p{N}[\\p{N}_]*(?:\\.\\p{N}+)?(?:[eE][+-]?\\p{N}+)?(?:[\\p{L}_][\\p{L}\\p{N}_]*|%(?![\\p{L}\\p{N}_]))?)'
 	];
 
 	const words = (list = '') =>
 		new Set((definition.ignoreCase ? list.toLowerCase() : list).split(' ').filter(Boolean));
 	const lexer = {
-		pattern: new RegExp(parts.filter(Boolean).join('|'), 'gu'),
+		pattern: new RegExp(parts.filter(Boolean).join('|'), 'gmu'),
 		keywords: words(definition.keywords),
 		literals: words(definition.literals)
 	};
@@ -96,6 +104,10 @@ function highlightSource(code: string, definition: CodeLanguageDefinition): stri
 	return scan(code, pattern, (match) => {
 		const text = match[0];
 		const groups = match.groups ?? {};
+		if (groups.opener !== undefined) {
+			const { opener, first, body } = groups;
+			return `${escapeHtml(opener)}${highlightSource(first, definition)}\n${span('string', body)}`;
+		}
 		if (groups.comment !== undefined) return span('comment', text);
 		if (groups.string !== undefined) return span('string', text);
 		if (groups.number !== undefined) return span('number', text);
@@ -109,15 +121,30 @@ function highlightSource(code: string, definition: CodeLanguageDefinition): stri
 // A comment, or a tag. An opening tag cannot follow a word, so `Array<string>` is not one.
 const MARKUP =
 	/(<!--[\s\S]*?(?:-->|$))|(<\/|(?<![\w$])<)([A-Za-z][\w:.-]*)((?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}|[^<>"'{}])*)>/g;
+// A comment, or a script or style element, whose body is code and not markup.
+const EMBEDDED =
+	/(<!--[\s\S]*?(?:-->|$))|(<(script|style)(?![\w-])(?:"[^"]*"|'[^']*'|[^<>"'])*>)([\s\S]*?)(?=<\/\3\s*>|$(?![\s\S]))/g;
 const ATTRIBUTE =
 	/([A-Za-z_:@#][-\w:.|]*)(?:(=)("[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}))?/g;
+const EXPRESSION = /\{(?:[^{}]|\{[^{}]*\})*\}/g;
 
-function highlightMarkup(code: string, definition: CodeLanguageDefinition): string {
+/**
+ * Text before the first tag is code (frontmatter, or a bare script). Text after
+ * a tag is prose, where only `{…}` is code, so "don't" opens no string.
+ */
+function highlightTags(
+	code: string,
+	definition: CodeLanguageDefinition,
+	startsInCode: boolean
+): string {
+	let inCode = startsInCode;
+	const source = (text: string) => highlightSource(text, definition);
 	return scan(
 		code,
 		MARKUP,
 		([text, comment, open, tagName, attributes]) => {
 			if (comment) return span('comment', text);
+			inCode = false;
 			const selfClosing = attributes.endsWith('/');
 			const body = selfClosing ? attributes.slice(0, -1) : attributes;
 			const highlighted = scan(body, ATTRIBUTE, ([, name, equals, value]) =>
@@ -132,7 +159,26 @@ function highlightMarkup(code: string, definition: CodeLanguageDefinition): stri
 				span('punctuation', selfClosing ? '/>' : '>')
 			);
 		},
-		(text) => highlightSource(text, definition)
+		(text) =>
+			inCode ? source(text) : scan(text, EXPRESSION, ([expression]) => source(expression))
+	);
+}
+
+function highlightMarkup(code: string, definition: CodeLanguageDefinition): string {
+	let atStart = true;
+	const tags = (text: string) => {
+		const html = highlightTags(text, definition, atStart);
+		atStart = false;
+		return html;
+	};
+	return scan(
+		code,
+		EMBEDDED,
+		([text, comment, open, , body]) => {
+			if (comment) return span('comment', text);
+			return tags(open) + highlightSource(body, definition);
+		},
+		tags
 	);
 }
 

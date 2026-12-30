@@ -28,6 +28,10 @@ export interface CodeLanguageDefinition {
 	multilineStrings?: boolean;
 	/** A quote right after a letter is an apostrophe, not a string. */
 	apostrophes?: boolean;
+	/** A backslash outside a string escapes the next character. */
+	escapes?: boolean;
+	/** `<<TAG` starts a block of text that ends at `TAG`. */
+	heredocs?: boolean;
 	/** `-` is part of a word. */
 	hyphenated?: boolean;
 	/** How the source is read. Default is `code`. */
@@ -71,6 +75,8 @@ const SHELL: CodeLanguageDefinition = {
 	...HASH,
 	strings: QUOTES,
 	multilineStrings: true,
+	escapes: true,
+	heredocs: true,
 	literals: BOOL,
 	keywords:
 		'if then elif else fi for while until do done case esac function in local return export readonly'
@@ -225,6 +231,7 @@ export const LANGUAGES: Record<string, CodeLanguageDefinition> = {
 		...HASH,
 		strings: QUOTES,
 		multilineStrings: true,
+		escapes: true,
 		literals: BOOL,
 		keywords:
 			'and begin break case continue else end for function if in not or return set switch while'
@@ -237,6 +244,7 @@ export const LANGUAGES: Record<string, CodeLanguageDefinition> = {
 		blockComments: [['<#', '#>']],
 		strings: QUOTES,
 		ignoreCase: true,
+		literals: '$true $false $null',
 		keywords:
 			'begin break catch class continue do else elseif end finally for foreach function if in param process return switch throw try until while'
 	},
@@ -266,6 +274,7 @@ export const LANGUAGES: Record<string, CodeLanguageDefinition> = {
 		lineComments: ['//', '#'],
 		blockComments: [['/*', '*/']],
 		strings: QUOTES,
+		ignoreCase: true,
 		literals: NULLISH,
 		keywords:
 			'abstract array as break case catch class clone const continue declare default do echo else elseif enum extends final finally fn for foreach function global if implements include instanceof interface match namespace new private protected public readonly require return static switch throw trait try use while yield'

@@ -364,6 +364,8 @@ const cases: [string, string, [string, string][]][] = [
 			['tag', 'h1']
 		]
 	],
+	['tsx', 'const a = <p>{x}</p>; // t', [['keyword', 'const'], ['comment', '// t']]],
+	['jsx', 'return <b id="i" />;', [['keyword', 'return'], ['string', '&quot;i&quot;']]],
 	[
 		'xml',
 		'<a b="c">d</a>',
@@ -379,6 +381,58 @@ describe('code languages', () => {
 		const html = highlightCodeToHtml(source, language);
 		for (const [type, text] of tokens) expect(html).toContain(token(type, text));
 		expect(textOf(html)).toBe(source);
+	});
+
+	it.each(['svelte', 'vue', 'astro', 'html'])(
+		'reads apostrophes and words in %s page text as plain text',
+		(language) => {
+			const source = "<p>Don't stop, it's fine for you</p>";
+			const html = highlightCodeToHtml(source, language);
+			expect(html).not.toContain('token string');
+			expect(html).not.toContain('token keyword');
+		}
+	);
+
+	it('still highlights script bodies and expressions in markup', () => {
+		const html = highlightCodeToHtml(
+			"<script>\nconst s = '<p>'; // c\n</script>\n<p>if {await go('x')}</p>",
+			'svelte'
+		);
+		expect(html).toContain(token('string', '&#39;&lt;p&gt;&#39;'));
+		expect(html).toContain(token('comment', '// c'));
+		expect(html).toContain(token('keyword', 'await'));
+		expect(html).not.toContain(token('keyword', 'if'));
+	});
+
+	it('does not open a string at an escaped quote in a shell', () => {
+		const html = highlightCodeToHtml("echo it\\'s done # note\nif true; then echo 'x'; fi", 'bash');
+		expect(html).toContain(token('comment', '# note'));
+		expect(html).toContain(token('keyword', 'then'));
+		expect(html).toContain(token('string', '&#39;x&#39;'));
+	});
+
+	it('reads a heredoc body as text and carries on after it', () => {
+		const source = "cat <<'EOF' > f # out\nDon't\nEOF\nif true; then echo 'x'; fi";
+		const html = highlightCodeToHtml(source, 'bash');
+		expect(html).toContain(token('comment', '# out'));
+		expect(html).toContain(token('string', 'Don&#39;t\nEOF'));
+		expect(html).toContain(token('keyword', 'then'));
+		expect(textOf(html)).toBe(source);
+	});
+
+	it('does not read a shift or a here-string as a heredoc', () => {
+		for (const source of ['echo $((1 << n))\nif x; then y; fi', 'cat <<<word\nif x; then y; fi']) {
+			expect(highlightCodeToHtml(source, 'bash')).toContain(token('keyword', 'then'));
+		}
+	});
+
+	it.each(['1.5rem', '0.5em', '100%', '1.5e-3', '0x1F', '10u32'])('keeps %s whole', (number) => {
+		expect(highlightCodeToHtml(`a: ${number};`, 'css')).toContain(token('number', number));
+	});
+
+	it('highlights literals in PowerShell and uppercase ones in PHP', () => {
+		expect(highlightCodeToHtml('$a = $True', 'powershell')).toContain(token('boolean', '$True'));
+		expect(highlightCodeToHtml('return TRUE;', 'php')).toContain(token('boolean', 'TRUE'));
 	});
 
 	it('does not read a type parameter as a tag', () => {
@@ -469,7 +523,13 @@ describe('code languages', () => {
 				'<#',
 				'#>',
 				'é',
-				'😀'
+				'😀',
+				'<<',
+				'EOF',
+				'<script>',
+				'</script>',
+				'(',
+				')'
 			]
 		);
 		const source = fc.array(piece, { maxLength: 30 }).map((pieces) => pieces.join(''));
