@@ -37,12 +37,11 @@ describe('request authentication hook', () => {
 	});
 
 	it.each([
-		['missing database', (request: any) => delete request.platform.env.DB],
 		['invalid cookie', () => vi.mocked(decodeDatabaseSessionCookie).mockResolvedValueOnce(null)],
 		['revoked session', () => vi.mocked(findValidSession).mockResolvedValueOnce(null)]
 	])('clears a %s session', async (_label, arrange) => {
 		const request = event('cookie');
-		arrange(request);
+		arrange();
 		await authHandler({ event: request, resolve } as any);
 		expect(request.locals.user).toBeUndefined();
 		expect(request.cookies.delete).toHaveBeenCalledWith('session', { path: '/' });

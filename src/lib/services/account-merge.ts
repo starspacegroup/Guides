@@ -31,8 +31,9 @@ interface D1Result<T = unknown> {
  * 1. Checks if the source user is an admin (to preserve admin status)
  * 2. Transfers all oauth_accounts from source to target
  * 3. Transfers all chat_messages from source to target
- * 4. Transfers all sessions from source to target
- * 5. Updates target user's admin status if source was admin
+ * 4. Deletes the source user's sessions, so a cookie of the retired account stops working
+ * 5. Makes the target an admin if the source was, and then ends the target's sessions too: a rights
+ *    change always starts from a fresh sign-in (the OAuth flow issues one right after a merge)
  * 6. Deletes the source user
  *
  * @param db - The D1 database instance
@@ -52,7 +53,12 @@ export async function mergeAccounts(
 		.bind(sourceUserId)
 		.first<{ is_admin: number }>();
 
-	const sourceIsAdmin = sourceUser?.is_admin === 1;
+	const targetUser = await db
+		.prepare('SELECT is_admin FROM users WHERE id = ?')
+		.bind(targetUserId)
+		.first<{ is_admin: number }>();
+
+	const targetGainsAdmin = sourceUser?.is_admin === 1 && targetUser?.is_admin !== 1;
 
 	// Prepare batch statements for atomic transfer of all data
 	const statements: D1PreparedStatement[] = [];
@@ -72,10 +78,8 @@ export async function mergeAccounts(
 			.bind(targetUserId, sourceUserId)
 	);
 
-	// Transfer sessions
-	statements.push(
-		db.prepare('UPDATE sessions SET user_id = ? WHERE user_id = ?').bind(targetUserId, sourceUserId)
-	);
+	// A session opened as the retired account must not become a session of the other one
+	statements.push(db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(sourceUserId));
 
 	// Transfer CMS authorship and edit history. These columns are ON DELETE SET NULL, so the
 	// delete below would silently strip attribution instead of moving it to the surviving user.
@@ -120,8 +124,9 @@ export async function mergeAccounts(
 	);
 
 	// If source user was admin, make target user admin too
-	if (sourceIsAdmin) {
+	if (targetGainsAdmin) {
 		statements.push(db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').bind(targetUserId));
+		statements.push(db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(targetUserId));
 	}
 
 	// Delete the source user. Everything worth keeping has been moved above; CASCADE now only

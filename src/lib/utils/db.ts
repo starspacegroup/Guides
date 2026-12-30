@@ -59,17 +59,24 @@ export async function findUserById(db: D1Database, id: string): Promise<User | n
 export async function createSession(
 	db: D1Database,
 	userId: string,
-	expiresInDays: number = 30
+	expiresInDays: number = 30,
+	/** The session this one replaces. Both changes happen in one batch, or neither does. */
+	replacesToken?: string
 ): Promise<CreatedSession> {
 	const token = createSessionToken();
 	const id = await hashSessionToken(token);
 	const expiresAt = new Date();
 	expiresAt.setDate(expiresAt.getDate() + expiresInDays);
 
-	await db
+	const insert = db
 		.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')
-		.bind(id, userId, expiresAt.toISOString())
-		.run();
+		.bind(id, userId, expiresAt.toISOString());
+	if (replacesToken) {
+		const oldId = await hashSessionToken(replacesToken);
+		await db.batch([insert, db.prepare('DELETE FROM sessions WHERE id = ?').bind(oldId)]);
+	} else {
+		await insert.run();
+	}
 	return { id, token, user_id: userId, expires_at: expiresAt };
 }
 

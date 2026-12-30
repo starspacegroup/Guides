@@ -63,7 +63,7 @@ describe('Account Merge Service', () => {
 			);
 		});
 
-		it('should transfer all sessions from source user to target user', async () => {
+		it('ends the sessions of the retired account instead of moving them', async () => {
 			const { mergeAccounts } = await import('../../src/lib/services/account-merge');
 
 			const mockBatchResults = { success: true };
@@ -82,8 +82,8 @@ describe('Account Merge Service', () => {
 
 			await mergeAccounts(mockDB as any, 'source-user-id', 'target-user-id');
 
-			// Verify sessions are transferred
-			expect(mockPrepare).toHaveBeenCalledWith('UPDATE sessions SET user_id = ? WHERE user_id = ?');
+			expect(mockPrepare).toHaveBeenCalledWith('DELETE FROM sessions WHERE user_id = ?');
+			expect(mockPrepare).not.toHaveBeenCalledWith(expect.stringContaining('UPDATE sessions'));
 		});
 
 		it('should delete the source user after transferring data', async () => {

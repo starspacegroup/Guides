@@ -48,10 +48,13 @@ export const PATCH: RequestHandler = async ({ platform, locals, params, request 
 		}
 
 		// Update user admin status
-		await db
-			.prepare('UPDATE users SET is_admin = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
-			.bind(isAdmin ? 1 : 0, userId)
-			.run();
+		// In one batch with ending their sessions: new rights start from a new sign-in
+		await db.batch([
+			db
+				.prepare('UPDATE users SET is_admin = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+				.bind(isAdmin ? 1 : 0, userId),
+			db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId)
+		]);
 
 		return json({
 			success: true,
