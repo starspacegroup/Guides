@@ -1,3 +1,4 @@
+import { describeOpenAIFailure, KeyStoreError } from '$lib/services/openai-errors';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
@@ -77,8 +78,9 @@ async function getEnabledModels(platform: App.Platform): Promise<string[]> {
 
 		return Array.from(enabledModels);
 	} catch (err) {
+		// An empty list would read as "nothing configured".
 		console.error('Failed to get enabled models:', err);
-		return [];
+		throw error(503, describeOpenAIFailure(new KeyStoreError()));
 	}
 }
 
