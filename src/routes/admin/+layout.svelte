@@ -151,5 +151,9 @@
 			grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
 			overflow: visible;
 		}
+
+		.admin-content:not(.admin-content--full-bleed) {
+			padding: var(--spacing-md);
+		}
 	}
 </style>

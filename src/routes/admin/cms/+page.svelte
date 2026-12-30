@@ -1252,5 +1252,25 @@
 		.modal-content {
 			margin: var(--spacing-sm) 0;
 		}
+
+		/* A phone has no room for the icon and arrow beside the text. */
+		.cms-type-card-link {
+			gap: var(--spacing-md);
+			padding: var(--spacing-md);
+			padding-right: 3rem;
+		}
+
+		.cms-type-card-icon,
+		.cms-type-card-arrow {
+			display: none;
+		}
+
+		.cms-type-card-info {
+			min-width: 0;
+		}
+
+		.cms-type-card-info h2 {
+			flex-wrap: wrap;
+		}
 	}
 </style>
