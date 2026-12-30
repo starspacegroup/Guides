@@ -11,6 +11,7 @@ import {
 	isContentTypeSlug,
 	syncContentTypes
 } from '$lib/services/cms';
+import { publicContentType, publicItem, publicTag } from '$lib/server/public-content';
 import { enhanceGuideItem } from '$lib/cms/guideEnhancements';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -56,14 +57,12 @@ export const load: PageServerLoad = async ({ params, platform, locals }) => {
 	if (locals) locals.viewedContentId = item.id;
 
 	// Get tags if the type supports them
-	let tags: any[] = [];
-	if (contentType.settings.hasTags) {
-		tags = await getItemTags(db, item.id);
-	}
+	const tags = contentType.settings.hasTags ? await getItemTags(db, item.id) : [];
 
+	const publicType = publicContentType(contentType);
 	return {
-		contentType,
-		item: enhancedItem,
-		tags
+		contentType: publicType,
+		item: publicItem(enhancedItem, publicType),
+		tags: tags.map(publicTag)
 	};
 };

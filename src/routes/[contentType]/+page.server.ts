@@ -5,6 +5,7 @@
  * Matches both system (registry) and user-created content types from the DB.
  */
 import type { ContentItemFilters } from '$lib/cms/types';
+import { publicContentType, publicListItem } from '$lib/server/public-content';
 import {
 	getContentTypeBySlug,
 	isContentTypeSlug,
@@ -61,8 +62,13 @@ export const load: PageServerLoad = async ({ params, platform, url }) => {
 
 	const result = await listContentItems(db, contentType.id, filters);
 
+	const publicType = publicContentType(contentType);
 	return {
-		contentType,
-		...result
+		contentType: publicType,
+		items: result.items.map((item) => publicListItem(item, publicType)),
+		total: result.total,
+		page: result.page,
+		pageSize: result.pageSize,
+		totalPages: result.totalPages
 	};
 };
