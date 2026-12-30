@@ -70,6 +70,19 @@ beforeEach(() => {
 	ensureLocalStorageApi();
 });
 
+// happy-dom's AbortSignal has no `timeout`; Workers, Node and browsers do.
+if (typeof AbortSignal.timeout !== 'function') {
+	AbortSignal.timeout = (ms: number) => {
+		const controller = new AbortController();
+		const timer = setTimeout(
+			() => controller.abort(new DOMException('The operation timed out', 'TimeoutError')),
+			ms
+		) as unknown as { unref?: () => void };
+		timer.unref?.();
+		return controller.signal;
+	};
+}
+
 // Setup global test utilities
 globalThis.ResizeObserver = class ResizeObserver {
 	observe() {}

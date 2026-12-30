@@ -25,6 +25,9 @@ import { decodeDatabaseSessionCookie } from '$lib/utils/session';
 import type { D1Database } from '@cloudflare/workers-types';
 import { isRedirect, redirect, type RequestHandler } from '@sveltejs/kit';
 
+/** How long a sign-in waits for GitHub or Discord, per call. */
+const PROVIDER_TIMEOUT_MS = 8000;
+
 type RouteEvent = Parameters<RequestHandler>[0];
 type AccountMatch = 'link' | 'email' | 'legacy';
 
@@ -86,6 +89,7 @@ async function exchangeCode(
 		provider === 'github'
 			? {
 					method: 'POST',
+					signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
 					headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 					body: JSON.stringify({
 						client_id: clientId,
@@ -96,6 +100,7 @@ async function exchangeCode(
 				}
 			: {
 					method: 'POST',
+					signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
 					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 					body: new URLSearchParams({
 						client_id: clientId,
@@ -116,6 +121,7 @@ async function fetchIdentity(provider: OAuthProvider, accessToken: string): Prom
 	const response = await fetch(
 		provider === 'github' ? 'https://api.github.com/user' : 'https://discord.com/api/users/@me',
 		{
+			signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
 			headers:
 				provider === 'github'
 					? {
@@ -193,10 +199,7 @@ async function fetchIdentity(provider: OAuthProvider, accessToken: string): Prom
 	};
 }
 
-export async function startOAuth(
-	provider: OAuthProvider,
-	event: RouteEvent
-): Promise<Response> {
+export async function startOAuth(provider: OAuthProvider, event: RouteEvent): Promise<Response> {
 	const { platform, url, cookies, locals } = event;
 	let clientId: string | undefined;
 	try {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../../src/routes/api/setup/+server';
 import { readSetupState } from '$lib/server/setup-state';
+import { TEST_ENCRYPTION_KEY } from '../helpers/fake-kv';
 
 function kvWith(values: Partial<Record<string, string>>) {
 	return {
@@ -86,7 +87,7 @@ describe('setup repair', () => {
 		const response = await POST({
 			locals: {},
 			request: request(payload),
-			platform: { env: { SETUP_SECRET: 'secret', KV: kv } }
+			platform: { env: { SETUP_SECRET: 'secret', ENCRYPTION_KEY: TEST_ENCRYPTION_KEY, KV: kv } }
 		} as any);
 
 		expect(response.status).toBe(200);
@@ -99,7 +100,7 @@ describe('setup repair', () => {
 		await POST({
 			locals: {},
 			request: request(payload),
-			platform: { env: { SETUP_SECRET: 'secret', KV: kv } }
+			platform: { env: { SETUP_SECRET: 'secret', ENCRYPTION_KEY: TEST_ENCRYPTION_KEY, KV: kv } }
 		} as any);
 
 		const keys = kv.put.mock.calls.map((call) => call[0]);
@@ -113,7 +114,9 @@ describe('setup repair', () => {
 			POST({
 				locals: {},
 				request: request(payload),
-				platform: { env: { SETUP_SECRET: 'secret', KV: kvWith(COMPLETE) } }
+				platform: {
+					env: { SETUP_SECRET: 'secret', ENCRYPTION_KEY: TEST_ENCRYPTION_KEY, KV: kvWith(COMPLETE) }
+				}
 			} as any)
 		).rejects.toMatchObject({ status: 401 });
 	});
@@ -124,7 +127,11 @@ describe('setup repair', () => {
 				locals: { user: { id: 'owner', isOwner: true } },
 				request: request(payload),
 				platform: {
-					env: { SETUP_SECRET: 'secret', KV: kvWith({ admin_first_login_completed: 'true' }) }
+					env: {
+						SETUP_SECRET: 'secret',
+						ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+						KV: kvWith({ admin_first_login_completed: 'true' })
+					}
 				}
 			} as any)
 		).rejects.toMatchObject({ status: 403 });

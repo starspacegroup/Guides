@@ -226,13 +226,13 @@ describe('Admin Users Extended API', () => {
 		});
 
 		it('should successfully promote user to admin', async () => {
-			const mockRun = vi.fn().mockResolvedValue({});
+			const mockBatch = vi.fn().mockResolvedValue([]);
 			const mockDb = {
 				prepare: vi.fn().mockReturnValue({
 					bind: vi.fn().mockReturnThis(),
-					first: vi.fn().mockResolvedValue({ id: 'user-123', email: 'user@test.com' }),
-					run: mockRun
-				})
+					first: vi.fn().mockResolvedValue({ id: 'user-123', email: 'user@test.com' })
+				}),
+				batch: mockBatch
 			};
 
 			const { PATCH } = await import('../../src/routes/api/admin/users/[id]/+server');

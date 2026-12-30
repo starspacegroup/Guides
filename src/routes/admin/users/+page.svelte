@@ -7,6 +7,7 @@
 	let piiRevealed = data.piiRevealed || false;
 	let searchQuery = '';
 	let searchResults: any[] = [];
+	let searchError = '';
 	let isSearching = false;
 	let showInviteModal = false;
 	let selectedUser: any = null;
@@ -27,6 +28,7 @@
 
 		searchTimeout = setTimeout(async () => {
 			isSearching = true;
+			searchError = '';
 			try {
 				const response = await fetch(
 					`/api/admin/users/search?q=${encodeURIComponent(searchQuery)}`
@@ -34,9 +36,14 @@
 				if (response.ok) {
 					const data = await response.json();
 					searchResults = data.users || [];
+				} else {
+					const body = await response.json().catch(() => null);
+					searchResults = [];
+					searchError = body?.message || 'The search failed. Try again.';
 				}
 			} catch (error) {
 				console.error('Search failed:', error);
+				searchError = 'The search did not reach the server. Try again.';
 			} finally {
 				isSearching = false;
 			}
@@ -225,6 +232,10 @@
 				{/if}
 			</div>
 		</div>
+
+		{#if searchError}
+			<p class="error-message" role="alert">{searchError}</p>
+		{/if}
 
 		{#if searchResults.length > 0}
 			<div class="search-results">

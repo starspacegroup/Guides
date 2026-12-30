@@ -1,4 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
+import { deleteInBatches } from '$lib/server/bounded-delete';
 import { hashSessionToken, signValue, verifySignedValue } from './session';
 
 export type OAuthProvider = 'github' | 'discord';
@@ -13,6 +14,8 @@ export type OAuthStatePayload =
 	| (OAuthStateBase & { intent: 'link'; userId: string });
 
 const MAX_AGE = 10 * 60;
+/** Most spent rows one sign-in start removes. A backlog drains over the next ones. */
+export const OAUTH_PRUNE_BUDGET = 200;
 const cookieName = (provider: OAuthProvider) => `oauth_state_${provider}`;
 const cookiePath = (provider: OAuthProvider) => `/api/auth/${provider}/callback`;
 
@@ -68,15 +71,14 @@ export async function createOAuthTransaction(
 	const cookie = await signValue(payload, secret);
 	// Consumed and expired rows are dead weight: consume already rejects them, and nothing else
 	// deletes them, so without this they accumulate for the lifetime of the installation. Best
-	// effort — a failed sweep must never stop someone logging in. No bound parameters, so this
-	// leaves the insert below as the first statement carrying user data.
+	// effort — a failed sweep must never stop someone logging in — and capped, because anyone can
+	// start a sign-in and a large delete would spend the day's write allowance.
 	try {
-		await db
-			.prepare(
-				`DELETE FROM oauth_transactions
-			WHERE consumed_at IS NOT NULL OR datetime(expires_at) <= CURRENT_TIMESTAMP`
-			)
-			.run();
+		await deleteInBatches(db, {
+			table: 'oauth_transactions',
+			where: 'consumed_at IS NOT NULL OR datetime(expires_at) <= CURRENT_TIMESTAMP',
+			budget: OAUTH_PRUNE_BUDGET
+		});
 	} catch {
 		console.error('Failed to prune spent OAuth transactions');
 	}

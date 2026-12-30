@@ -9,7 +9,11 @@ import {
 import { signValue } from '$lib/utils/session';
 
 function database(first: unknown = null) {
-	const statement = { bind: vi.fn(), first: vi.fn().mockResolvedValue(first), run: vi.fn() };
+	const statement = {
+		bind: vi.fn(),
+		first: vi.fn().mockResolvedValue(first),
+		run: vi.fn().mockResolvedValue({ meta: { changes: 0 } })
+	};
 	statement.bind.mockReturnValue(statement);
 	return { db: { prepare: vi.fn().mockReturnValue(statement) } as any, statement };
 }
@@ -77,8 +81,8 @@ describe('persisted OAuth state', () => {
 		);
 		const link = database();
 		await createOAuthTransaction(link.db, 'discord', 'link', 'user', 'session', 'secret');
-		expect(link.statement.bind.mock.calls[0][3]).toBe('user');
-		expect(link.statement.bind.mock.calls[0][4]).not.toBe('session');
+		expect(link.statement.bind.mock.calls.at(-1)?.[3]).toBe('user');
+		expect(link.statement.bind.mock.calls.at(-1)?.[4]).not.toBe('session');
 	});
 
 	it('verifies and consumes one-time login transactions', async () => {
