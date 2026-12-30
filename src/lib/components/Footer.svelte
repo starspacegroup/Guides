@@ -40,6 +40,15 @@
 						<li><a href="/agents">Use with your AI</a></li>
 						<li>
 							<a
+								href="https://github.com/starspacegroup/Guides/blob/main/CONTRIBUTING.md"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								Contribute
+							</a>
+						</li>
+						<li>
+							<a
 								href="https://github.com/starspacegroup/Guides"
 								target="_blank"
 								rel="noopener noreferrer"

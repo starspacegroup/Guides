@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repository. This is the canonical guidance file; tool-specific files (CLAUDE.md, .github/copilot-instructions.md) defer to or supplement it.
+Guidance for AI coding agents working in this repository. This is the canonical rules file; CLAUDE.md and .github/copilot-instructions.md point here. How to set up, check and send work is in [CONTRIBUTING.md](CONTRIBUTING.md), for agents and people alike.
 
 ## What this project is
 
@@ -75,7 +75,7 @@ Content types are **defined in code** in `src/lib/cms/registry.ts` (`ContentType
 
 ### Seeded guides
 
-Guides that ship with the site are Markdown files at `content/guides/<section>/<NN>-<slug>.md`. `bun scripts/build-guide-seed.ts <name>` turns the ones no migration has seeded yet into the next migration (`--check` only validates). Parsing and SQL generation are in `src/lib/cms/guideSeed.ts`. Never hand-edit a generated seed migration, and never write guide bodies as SQL strings. A new section is a `defineGuideSection()` entry in the registry plus a folder of Markdown. README "Writing a guide that ships with the site" has the format and the renderer limits.
+Guides that ship with the site are Markdown files at `content/guides/<section>/<NN>-<slug>.md`. `bun scripts/build-guide-seed.ts <name>` turns the ones no migration has seeded yet into the next migration (`--check` only validates). Parsing and SQL generation are in `src/lib/cms/guideSeed.ts`. Never hand-edit a generated seed migration, and never write guide bodies as SQL strings. A new section is a `defineGuideSection()` entry in the registry plus a folder of Markdown. [docs/writing-a-guide.md](docs/writing-a-guide.md) has the format and the renderer limits.
 
 ### D1 access pattern
 

@@ -60,6 +60,14 @@ describe('Footer', () => {
 		expect(resourcesLink).toHaveAttribute('href', 'https://github.com/starspacegroup/Guides');
 	});
 
+	it('links to the contributor guide', () => {
+		render(Footer);
+		expect(screen.getByRole('link', { name: /contribute/i })).toHaveAttribute(
+			'href',
+			'https://github.com/starspacegroup/Guides/blob/main/CONTRIBUTING.md'
+		);
+	});
+
 	it('should contain privacy policy link', () => {
 		render(Footer);
 		const privacyLink = screen.getByRole('link', { name: /privacy/i });
