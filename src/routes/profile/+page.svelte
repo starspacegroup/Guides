@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InterfaceSettings from '$lib/components/InterfaceSettings.svelte';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
@@ -237,14 +238,27 @@
 								</button>
 							{/if}
 						</div>
+						{#if connectedProviderIds.has(provider.id) && !canDisconnect}
+							<p class="disconnect-reason">
+								This is your only sign-in method, so it cannot be disconnected.
+							</p>
+						{/if}
 					</div>
 				{/each}
 			</div>
 		</div>
 	</div>
+
+	<InterfaceSettings />
 </div>
 
 <style>
+	.disconnect-reason {
+		flex-basis: 100%;
+		font-size: 0.875rem;
+		color: var(--color-text-secondary);
+	}
+
 	.profile-container {
 		max-width: 48rem;
 		margin: 0 auto;
