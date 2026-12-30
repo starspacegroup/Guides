@@ -22,7 +22,12 @@ import { dirname, join } from 'node:path';
 // Optional path arg so the same guard can vet any derived project's config:
 //   node scripts/check-bindings.mjs ../../other-project/wrangler.toml
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CONFIG = process.argv[2] ? process.argv[2] : join(root, 'wrangler.toml');
+const args = process.argv.slice(2);
+if (args.length > 1 || args[0]?.startsWith('-')) {
+	console.error('usage: node scripts/check-bindings.mjs [path/to/wrangler.toml]');
+	process.exit(2);
+}
+const CONFIG = args[0] ?? join(root, 'wrangler.toml');
 
 // Ids that leaked through the template. Never legitimate in a derived project.
 const QUARANTINED = new Map([
@@ -46,10 +51,15 @@ try {
 const lines = toml.split('\n');
 const problems = [];
 const seen = { id: null, preview_id: null };
+// Ids bound to Pages preview deployments, under [[env.preview.*]] tables.
+const preview = [];
+let inPreview = false;
 
 lines.forEach((raw, i) => {
 	const line = raw.trim();
 	if (!line || line.startsWith('#')) return;
+	const table = line.match(/^\[+([^\]]+)\]+/);
+	if (table) inPreview = table[1].startsWith('env.preview');
 	const m = line.match(/^(database_id|preview_database_id|id|preview_id)\s*=\s*"([^"]*)"/);
 	if (!m) return;
 	const [, key, value] = m;
@@ -65,6 +75,10 @@ lines.forEach((raw, i) => {
 				`             That id belongs to no single project — it is the one this\n` +
 				`             template leaked. Create your own resource instead.`
 		);
+		return;
+	}
+	if (inPreview) {
+		preview.push({ key, value, at });
 		return;
 	}
 	if (key === 'id') seen.id = value;
@@ -86,6 +100,16 @@ if (seen.database_id && seen.preview_database_id && seen.database_id === seen.pr
 	);
 }
 
+for (const { key, value, at } of preview) {
+	const production = key === 'id' ? seen.id : seen.database_id;
+	if (value === production) {
+		problems.push(
+			`${at}  env.preview ${key} is the production id (${value}).\n` +
+				`             Preview deployments would use production data.`
+		);
+	}
+}
+
 if (problems.length) {
 	console.error('\n  ✗ Cloudflare bindings are not safe to use:\n');
 	for (const p of problems) console.error(`    - ${p}`);
@@ -96,7 +120,8 @@ if (problems.length) {
     wrangler kv namespace create "KV" --preview
 
   Paste the returned ids into wrangler.toml. One set per project — never
-  reuse another project's ids. See docs/CLOUDFLARE_SETUP.md.
+  reuse another project's ids.
+  See content/guides/cloudflare/01-bind-your-own-d1-and-kv.md.
 `);
 	process.exit(1);
 }

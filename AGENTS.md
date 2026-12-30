@@ -12,7 +12,7 @@ Runtime/tooling: **bun** (not npm/yarn/pnpm). Dev server is pinned to **port 425
 
 ```bash
 bun install                  # install dependencies
-bun run dev                  # dev server at http://localhost:4255 (pinned port, host 0.0.0.0)
+bun run dev                  # dev server at http://localhost:4255 (pinned port, 127.0.0.1 only)
 bun run build                # production build (vite build)
 bun run preview              # preview build on port 4255
 bun run check                # svelte-kit sync + svelte-check (type checking)
@@ -44,6 +44,8 @@ bun run validate:all         # check + test + validate:contrast
 bun run db:migrate:local     # apply pending D1 migrations locally (always run this first)
 bun run db:migrate           # apply pending migrations to remote/production D1 (guides-db)
 bun run db:migrate:list      # show applied/pending migration status
+bun run db:migrate:preview   # apply pending migrations to the preview D1 (guides-db-preview)
+bun run check:migrations     # fail on an edited, missing or duplicate-numbered migration vs origin/main
 bun run deploy               # build + bunx wrangler pages deploy .svelte-kit/cloudflare
 ```
 
@@ -52,7 +54,7 @@ There is no lint/format script; Prettier (with prettier-plugin-svelte) is config
 ## Hard rules
 
 - **bun, not npm.** All scripts and package operations go through bun (`bun run …`, `bun install`, `bunx …`).
-- **Port 4255 is pinned** in `package.json` (dev/preview) and `playwright.config.ts` (baseURL + webServer). Do not change it or start servers on other ports. When working interactively on a local workstation, assume `bun run dev` is already running on 4255 — check it before starting another instance.
+- **Port 4255 is pinned** in `package.json` (dev/preview, `127.0.0.1` with `--strictPort`, so a busy port fails instead of moving) and `playwright.config.ts` (baseURL + webServer). Do not change it or start servers on other ports. When working interactively on a local workstation, assume `bun run dev` is already running on 4255 — check it before starting another instance.
 - **D1 migrations are immutable once applied** (treat anything committed to `main` as applied — D1 tracks them in a `d1_migrations` table). NEVER edit, delete, reorder, or renumber an existing file in `migrations/`. Schema changes go in a NEW file with the next sequence number (`NNNN_description.sql`, see `migrations/` for the highest number), using `ALTER TABLE` rather than recreating tables. Test with `bun run db:migrate:local` before `bun run db:migrate`. Full rules in `migrations/README.md`.
 - **This is a Cloudflare Pages project, not Workers.** Never run `wrangler deploy` (it will fail); use `bun run deploy` / `bunx wrangler pages deploy .svelte-kit/cloudflare`.
 - **Never hardcode colors.** All colors must use CSS custom properties (`var(--color-*)`) defined in `src/app.css`, with both light and dark theme values; text/background pairs must meet WCAG AA (validated by `bun run validate:contrast`).
