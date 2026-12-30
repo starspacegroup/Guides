@@ -1,4 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
+import { RequestLimitCore } from './generated/request-limit-core.js';
+
+const core = RequestLimitCore.__default;
 
 /**
  * A limit on how often one caller may do something costly (from NebulaKit).
@@ -6,6 +9,10 @@ import type { D1Database } from '@cloudflare/workers-types';
  * Fixed windows, counted in D1 (KV allows only 1,000 writes a day on the free plan). One statement
  * per check adds the hit and returns the new count, so two requests at the same moment cannot both
  * read "one left". The caller (address or user id) is stored only as a SHA-256.
+ *
+ * The window and the limit are decided in dafny/RequestLimit.dfy (proved: a window lets through exactly
+ * the first `max` requests, and `retryAfter` lands on the start of the next one). This file moves
+ * values between D1 and those functions.
  *
  * This is a guard on cost, not an authorisation boundary: if the table cannot be reached the request
  * is allowed.
@@ -45,13 +52,12 @@ export function clientAddress(request: Request | undefined): string {
 
 /** The start (unix seconds) of the fixed window that `nowMs` falls in. */
 export function windowStart(nowMs: number, windowSeconds: number): number {
-	const seconds = Math.floor(nowMs / 1000);
-	return seconds - (seconds % windowSeconds);
+	return core.WindowStart(Math.floor(nowMs / 1000), windowSeconds);
 }
 
 /** Whether a window that has now been hit `hits` times is still within its limit. */
 export function withinLimit(hits: number, max: number): boolean {
-	return hits <= max;
+	return core.WithinLimit(hits, max);
 }
 
 async function sha256(text: string): Promise<string> {
@@ -77,6 +83,7 @@ export async function hitLimits(
 ): Promise<LimitResult> {
 	try {
 		const who = await sha256(address);
+		const now = Math.floor(nowMs / 1000);
 		let retryAfter = 0;
 		for (const limit of limits) {
 			const start = windowStart(nowMs, limit.windowSeconds);
@@ -89,10 +96,9 @@ export async function hitLimits(
 				.bind(limit.scope, who, start)
 				.first<{ hits: number }>();
 			// Old windows are only clutter: clear a batch when a new window opens.
+			const hits = Number(row?.hits ?? 1);
 			if (Number(row?.hits) === 1) await pruneLimits(db, nowMs);
-			if (!withinLimit(Number(row?.hits ?? 1), limit.max)) {
-				retryAfter = Math.max(retryAfter, start + limit.windowSeconds - Math.floor(nowMs / 1000));
-			}
+			retryAfter = Math.max(retryAfter, core.RetryAfter(hits, limit.max, now, limit.windowSeconds));
 		}
 		return { allowed: retryAfter === 0, retryAfter };
 	} catch (err) {

@@ -8,9 +8,9 @@ import {
 } from '$lib/server/pii-mask';
 
 describe('PII masking', () => {
-	it('masks names and keeps single-letter words intact', () => {
+	it('masks names, single-letter words too', () => {
 		expect(maskName('Member One')).toBe('M***** O**');
-		expect(maskName('A B')).toBe('A B');
+		expect(maskName('A B')).toBe('* *');
 		expect(maskName(null)).toBe('*** ***');
 		expect(maskName('')).toBe('*** ***');
 	});

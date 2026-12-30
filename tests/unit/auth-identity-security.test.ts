@@ -1,42 +1,34 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolveOwnerStatus } from '$lib/utils/auth-identity';
-import { matchesOwnerUsername, resolveGitHubOwnerConfig } from '$lib/utils/owner-config';
+import { resolveGitHubOwnerId } from '$lib/utils/owner-config';
 
 function platform(env: Record<string, unknown>) {
 	return { env } as any;
 }
 
 describe('owner identity resolution', () => {
-	it('normalizes configured IDs and usernames', async () => {
-		expect(matchesOwnerUsername('Owner', 'owner')).toBe(true);
-		expect(matchesOwnerUsername(null, 'owner')).toBe(false);
-		expect(await resolveGitHubOwnerConfig({ GITHUB_OWNER_ID: ' owner-name ' })).toEqual({
-			ownerId: undefined,
-			ownerUsername: 'owner-name'
-		});
+	it('takes only a numeric id, from the environment first and then from KV', async () => {
+		expect(await resolveGitHubOwnerId({ GITHUB_OWNER_ID: ' 123 ' })).toBe('123');
+		expect(await resolveGitHubOwnerId({ GITHUB_OWNER_ID: 'owner-name' })).toBeUndefined();
+		const get = vi.fn().mockResolvedValue('456');
+		expect(await resolveGitHubOwnerId({ KV: { get } })).toBe('456');
+		expect(await resolveGitHubOwnerId({ GITHUB_OWNER_ID: 'owner-name', KV: { get } })).toBe('456');
+		expect(get).toHaveBeenCalledWith('github_owner_id');
+		expect(await resolveGitHubOwnerId()).toBeUndefined();
 	});
 
-	it('fills missing owner values from KV', async () => {
-		const get = vi.fn((key: string) => Promise.resolve(key.endsWith('_id') ? '123' : 'Owner'));
-		expect(await resolveGitHubOwnerConfig({ KV: { get } })).toEqual({
-			ownerId: '123',
-			ownerUsername: 'Owner'
-		});
-	});
-
-	it('matches direct user IDs and usernames without querying account links', async () => {
+	it('matches the account id without a query, and never a user name', async () => {
 		expect(
 			await resolveOwnerStatus(platform({ GITHUB_OWNER_ID: '123' }), {
 				id: '123',
 				github_login: null
 			})
 		).toBe(true);
-		expect(
-			await resolveOwnerStatus(platform({ GITHUB_OWNER_USERNAME: 'Owner' }), {
-				id: 'x',
-				github_login: 'owner'
-			})
-		).toBe(true);
+		for (const env of [{ GITHUB_OWNER_USERNAME: 'Owner' }, { GITHUB_OWNER_ID: 'owner' }]) {
+			expect(await resolveOwnerStatus(platform(env), { id: 'x', github_login: 'owner' })).toBe(
+				false
+			);
+		}
 	});
 
 	it('matches linked GitHub IDs and rejects missing configuration', async () => {
