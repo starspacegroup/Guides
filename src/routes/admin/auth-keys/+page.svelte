@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fieldName } from '$lib/utils/form-fields';
 	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
@@ -348,66 +349,78 @@
 					</svg>
 				</button>
 			</div>
-			<div class="modal-body">
-				<div class="form-group">
-					<label for="key-name">Key Name</label>
-					<input
-						id="key-name"
-						type="text"
-						bind:value={formData.name}
-						class:error={errors.name}
-						placeholder="e.g., GitHub OAuth"
-					/>
-					{#if errors.name}
-						<span class="error-message">{errors.name}</span>
+			<form method="POST" class="key-form" novalidate on:submit|preventDefault={saveKey}>
+				<div class="modal-body">
+					<div class="form-group">
+						<label for={fieldName('key-name')}>Key Name</label>
+						<input
+							id={fieldName('key-name')}
+							name={fieldName('key-name')}
+							autocomplete="off"
+							type="text"
+							bind:value={formData.name}
+							class:error={errors.name}
+							placeholder="e.g., GitHub OAuth"
+						/>
+						{#if errors.name}
+							<span class="error-message">{errors.name}</span>
+						{/if}
+					</div>
+
+					<div class="form-group">
+						<label for={fieldName('provider')}>Provider</label>
+						<select
+							id={fieldName('provider')}
+							name={fieldName('provider')}
+							bind:value={formData.provider}
+						>
+							{#each providers as provider}
+								<option value={provider.value}>{provider.label}</option>
+							{/each}
+						</select>
+					</div>
+
+					<div class="form-group">
+						<label for={fieldName('client-id')}>Client ID</label>
+						<input
+							id={fieldName('client-id')}
+							name={fieldName('client-id')}
+							autocomplete="off"
+							type="text"
+							bind:value={formData.clientId}
+							class:error={errors.clientId}
+							placeholder="Enter client ID"
+						/>
+						{#if errors.clientId}
+							<span class="error-message">{errors.clientId}</span>
+						{/if}
+					</div>
+
+					<div class="form-group">
+						<label for={fieldName('client-secret')}>Client Secret</label>
+						<input
+							id={fieldName('client-secret')}
+							name={fieldName('client-secret')}
+							autocomplete="off"
+							type="password"
+							bind:value={formData.clientSecret}
+							class:error={errors.clientSecret}
+							placeholder={editingKey ? 'Leave blank to keep existing' : 'Enter client secret'}
+						/>
+						{#if errors.clientSecret}
+							<span class="error-message">{errors.clientSecret}</span>
+						{/if}
+					</div>
+
+					{#if errors.submit}
+						<div class="error-message" role="alert"><SaveError message={errors.submit} /></div>
 					{/if}
 				</div>
-
-				<div class="form-group">
-					<label for="provider">Provider</label>
-					<select id="provider" bind:value={formData.provider}>
-						{#each providers as provider}
-							<option value={provider.value}>{provider.label}</option>
-						{/each}
-					</select>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" on:click={closeForm}>Cancel</button>
+					<button type="submit" class="btn btn-primary">Save Key</button>
 				</div>
-
-				<div class="form-group">
-					<label for="client-id">Client ID</label>
-					<input
-						id="client-id"
-						type="text"
-						bind:value={formData.clientId}
-						class:error={errors.clientId}
-						placeholder="Enter client ID"
-					/>
-					{#if errors.clientId}
-						<span class="error-message">{errors.clientId}</span>
-					{/if}
-				</div>
-
-				<div class="form-group">
-					<label for="client-secret">Client Secret</label>
-					<input
-						id="client-secret"
-						type="password"
-						bind:value={formData.clientSecret}
-						class:error={errors.clientSecret}
-						placeholder={editingKey ? 'Leave blank to keep existing' : 'Enter client secret'}
-					/>
-					{#if errors.clientSecret}
-						<span class="error-message">{errors.clientSecret}</span>
-					{/if}
-				</div>
-
-				{#if errors.submit}
-					<div class="error-message" role="alert"><SaveError message={errors.submit} /></div>
-				{/if}
-			</div>
-			<div class="modal-footer">
-				<button class="btn btn-secondary" on:click={closeForm}>Cancel</button>
-				<button class="btn btn-primary" on:click={saveKey}>Save Key</button>
-			</div>
+			</form>
 		</div>
 	</Dialog>
 {/if}
@@ -672,7 +685,6 @@
 		color: var(--color-text-secondary);
 	}
 
-
 	.modal {
 		background: var(--color-surface);
 		border-radius: var(--radius-lg);
@@ -721,6 +733,11 @@
 
 	.modal-body {
 		padding: var(--spacing-lg);
+	}
+
+	/* The form is for posting; the dialog lays out body and footer itself. */
+	.key-form {
+		display: contents;
 	}
 
 	.modal-footer {

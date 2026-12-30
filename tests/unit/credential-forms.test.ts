@@ -29,10 +29,22 @@ describe('credential forms', () => {
 	});
 
 	it('no credential page hard-codes an id, name or for', () => {
-		const source = read('src/routes/setup/+page.svelte');
-		for (const tag of source.match(/<(?:input|label)\b[^>]*>/g) ?? []) {
-			expect(tag).not.toMatch(/\s(?:id|name|for)="/);
+		for (const path of [
+			'src/routes/setup/+page.svelte',
+			'src/routes/admin/ai-keys/+page.svelte',
+			'src/routes/admin/auth-keys/+page.svelte'
+		]) {
+			const source = read(path);
+			for (const tag of source.match(/<(?:input|label|select)\b(?:[^>{]|\{[^}]*\})*>/g) ?? []) {
+				expect(tag, path).not.toMatch(/\s(?:id|name|for)="/);
+			}
 		}
+	});
+
+	it.each(['ai-keys', 'auth-keys'])('the %s key form posts', (page) => {
+		const source = read(`src/routes/admin/${page}/+page.svelte`);
+		expect(source).toMatch(/<form\s+method="POST"[^>]*on:submit\|preventDefault=\{saveKey\}/);
+		expect(source).toContain('autocomplete="off"');
 	});
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fieldName } from '$lib/utils/form-fields';
 	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
 	import { onMount } from 'svelte';
@@ -562,120 +563,266 @@
 					</svg>
 				</button>
 			</div>
-			<div class="modal-body">
-				<div class="form-row">
-					<div class="form-group">
-						<label for="key-name">Key Name</label>
-						<input
-							id="key-name"
-							type="text"
-							bind:value={formData.name}
-							class:error={errors.name}
-							placeholder="e.g., OpenAI Production"
-						/>
-						{#if errors.name}
-							<span class="error-message">{errors.name}</span>
-						{/if}
-					</div>
+			<form method="POST" class="key-form" novalidate on:submit|preventDefault={saveKey}>
+				<div class="modal-body">
+					<div class="form-row">
+						<div class="form-group">
+							<label for={fieldName('key-name')}>Key Name</label>
+							<input
+								id={fieldName('key-name')}
+								name={fieldName('key-name')}
+								autocomplete="off"
+								type="text"
+								bind:value={formData.name}
+								class:error={errors.name}
+								placeholder="e.g., OpenAI Production"
+							/>
+							{#if errors.name}
+								<span class="error-message">{errors.name}</span>
+							{/if}
+						</div>
 
-					<div class="form-group">
-						<label for="provider">Provider</label>
-						<select id="provider" bind:value={formData.provider}>
-							{#each providers as provider}
-								<option value={provider.value}>{provider.label}</option>
-							{/each}
-						</select>
-					</div>
-				</div>
-
-				<div class="form-group">
-					<label for="api-key">API Key</label>
-					<input
-						id="api-key"
-						type="password"
-						bind:value={formData.apiKey}
-						class:error={errors.apiKey}
-						placeholder={editingKey ? 'Leave blank to keep existing' : 'Enter API key'}
-					/>
-					{#if errors.apiKey}
-						<span class="error-message">{errors.apiKey}</span>
-					{/if}
-				</div>
-
-				{#if formData.provider === 'openai' && (selectedTextModels.length > 0 || selectedVoiceModelsList.length > 0)}
-					<div class="pricing-summary">
-						<h4>
-							<svg
-								width="16"
-								height="16"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
+						<div class="form-group">
+							<label for={fieldName('provider')}>Provider</label>
+							<select
+								id={fieldName('provider')}
+								name={fieldName('provider')}
+								bind:value={formData.provider}
 							>
-								<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-							</svg>
-							Selected Models Pricing
-						</h4>
-						{#if selectedTextModels.length > 0}
-							<div class="pricing-group">
-								<span class="pricing-group-title">Text Models ({selectedTextModels.length})</span>
-								{#each selectedTextModels as model}
-									<div class="pricing-item">
-										<span class="pricing-item-name">{model.id}</span>
-										<span class="pricing-item-value">{formatPricing(model.pricing)}</span>
-									</div>
+								{#each providers as provider}
+									<option value={provider.value}>{provider.label}</option>
 								{/each}
-							</div>
-						{/if}
-						{#if formData.voiceEnabled && selectedVoiceModelsList.length > 0}
-							<div class="pricing-group">
-								<span class="pricing-group-title"
-									>Voice Models ({selectedVoiceModelsList.length})</span
-								>
-								{#each selectedVoiceModelsList as model}
-									<div class="pricing-item">
-										<span class="pricing-item-name">{model.id}</span>
-										<span class="pricing-item-value">
-											{model.pricing ? formatPricing(model.pricing) : ''}
-											{model.pricing && model.audioPricing ? ' • ' : ''}
-											{model.audioPricing ? formatAudioPricing(model.audioPricing) : ''}
-										</span>
-									</div>
-								{/each}
-							</div>
+							</select>
+						</div>
+					</div>
+
+					<div class="form-group">
+						<label for={fieldName('api-key')}>API Key</label>
+						<input
+							id={fieldName('api-key')}
+							name={fieldName('api-key')}
+							autocomplete="off"
+							type="password"
+							bind:value={formData.apiKey}
+							class:error={errors.apiKey}
+							placeholder={editingKey ? 'Leave blank to keep existing' : 'Enter API key'}
+						/>
+						{#if errors.apiKey}
+							<span class="error-message">{errors.apiKey}</span>
 						{/if}
 					</div>
-				{/if}
 
-				{#if formData.provider === 'openai'}
-					<div class="form-section">
-						<div class="section-header">
-							<h3>
+					{#if formData.provider === 'openai' && (selectedTextModels.length > 0 || selectedVoiceModelsList.length > 0)}
+						<div class="pricing-summary">
+							<h4>
 								<svg
-									width="18"
-									height="18"
+									width="16"
+									height="16"
 									viewBox="0 0 24 24"
 									fill="none"
 									stroke="currentColor"
 									stroke-width="2"
 								>
-									<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+									<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
 								</svg>
-								Text Models
-							</h3>
-							<span class="selection-count">{formData.models.length} selected</span>
-						</div>
-						{#if loadingModels}
-							<div class="loading-state">
-								<span class="loading-indicator">Loading models...</span>
-							</div>
-						{:else if modelsError}
-							<span class="warning-message">{modelsError}</span>
-						{:else}
-							{#if modelsLoadedFromApi}
-								<span class="success-hint">Models loaded from your OpenAI API</span>
+								Selected Models Pricing
+							</h4>
+							{#if selectedTextModels.length > 0}
+								<div class="pricing-group">
+									<span class="pricing-group-title">Text Models ({selectedTextModels.length})</span>
+									{#each selectedTextModels as model}
+										<div class="pricing-item">
+											<span class="pricing-item-name">{model.id}</span>
+											<span class="pricing-item-value">{formatPricing(model.pricing)}</span>
+										</div>
+									{/each}
+								</div>
 							{/if}
+							{#if formData.voiceEnabled && selectedVoiceModelsList.length > 0}
+								<div class="pricing-group">
+									<span class="pricing-group-title"
+										>Voice Models ({selectedVoiceModelsList.length})</span
+									>
+									{#each selectedVoiceModelsList as model}
+										<div class="pricing-item">
+											<span class="pricing-item-name">{model.id}</span>
+											<span class="pricing-item-value">
+												{model.pricing ? formatPricing(model.pricing) : ''}
+												{model.pricing && model.audioPricing ? ' • ' : ''}
+												{model.audioPricing ? formatAudioPricing(model.audioPricing) : ''}
+											</span>
+										</div>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					{#if formData.provider === 'openai'}
+						<div class="form-section">
+							<div class="section-header">
+								<h3>
+									<svg
+										width="18"
+										height="18"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+									>
+										<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+									</svg>
+									Text Models
+								</h3>
+								<span class="selection-count">{formData.models.length} selected</span>
+							</div>
+							{#if loadingModels}
+								<div class="loading-state">
+									<span class="loading-indicator">Loading models...</span>
+								</div>
+							{:else if modelsError}
+								<span class="warning-message">{modelsError}</span>
+							{:else}
+								{#if modelsLoadedFromApi}
+									<span class="success-hint">Models loaded from your OpenAI API</span>
+								{/if}
+								<div class="model-grid">
+									{#each currentProviderModels as model}
+										<button
+											type="button"
+											class="model-card"
+											class:selected={formData.models.includes(model.id)}
+											on:click={() => toggleModel(model.id)}
+										>
+											<div class="model-card-header">
+												<span class="model-name">{model.id}</span>
+												<label class="toggle-switch-sm">
+													<input
+														type="checkbox"
+														checked={formData.models.includes(model.id)}
+														on:click|stopPropagation={() => toggleModel(model.id)}
+													/>
+													<span class="slider-sm"></span>
+												</label>
+											</div>
+											{#if model.pricing}
+												<div class="model-pricing">
+													<span class="price-tag">
+														<span class="price-label">In:</span> ${model.pricing.input}/M
+													</span>
+													<span class="price-tag">
+														<span class="price-label">Out:</span> ${model.pricing.output}/M
+													</span>
+													{#if model.pricing.cached}
+														<span class="price-tag cached">
+															<span class="price-label">Cached:</span> ${model.pricing.cached}/M
+														</span>
+													{/if}
+												</div>
+											{/if}
+										</button>
+									{/each}
+								</div>
+							{/if}
+						</div>
+
+						<div class="form-section">
+							<div class="section-header">
+								<h3>
+									<svg
+										width="18"
+										height="18"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+									>
+										<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+										<path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+										<line x1="12" y1="19" x2="12" y2="23" />
+										<line x1="8" y1="23" x2="16" y2="23" />
+									</svg>
+									Voice Models
+								</h3>
+								<div class="section-header-actions">
+									<span class="selection-count">{formData.voiceModels.length} selected</span>
+									<label class="toggle-switch">
+										<input type="checkbox" bind:checked={formData.voiceEnabled} />
+										<span class="slider"></span>
+									</label>
+								</div>
+							</div>
+							{#if formData.voiceEnabled}
+								<p class="help-text-inline">
+									Enable voice chat to allow users to interact with AI using speech (OpenAI Realtime
+									API).
+								</p>
+								{#if loadingModels}
+									<div class="loading-state">
+										<span class="loading-indicator">Loading models...</span>
+									</div>
+								{:else}
+									<div class="model-grid">
+										{#each filteredVoiceModels as model}
+											<button
+												type="button"
+												class="model-card voice-card"
+												class:selected={formData.voiceModels.includes(model.id)}
+												on:click={() => toggleVoiceModel(model.id)}
+											>
+												<div class="model-card-header">
+													<span class="model-name">{model.id}</span>
+													<label class="toggle-switch-sm">
+														<input
+															type="checkbox"
+															checked={formData.voiceModels.includes(model.id)}
+															on:click|stopPropagation={() => toggleVoiceModel(model.id)}
+														/>
+														<span class="slider-sm"></span>
+													</label>
+												</div>
+												<div class="model-pricing">
+													{#if model.pricing}
+														<div class="price-row">
+															<span class="price-category">Tokens:</span>
+															<span class="price-tag">
+																<span class="price-label">In:</span> ${model.pricing.input}/M
+															</span>
+															<span class="price-tag">
+																<span class="price-label">Out:</span> ${model.pricing.output}/M
+															</span>
+														</div>
+													{/if}
+													{#if model.audioPricing}
+														<div class="price-row">
+															<span class="price-category">Audio:</span>
+															<span class="price-tag audio">
+																<span class="price-label">In:</span> ${model.audioPricing.input}/min
+															</span>
+															<span class="price-tag audio">
+																<span class="price-label">Out:</span> ${model.audioPricing
+																	.output}/min
+															</span>
+														</div>
+													{/if}
+												</div>
+											</button>
+										{/each}
+									</div>
+								{/if}
+							{:else}
+								<p class="help-text-inline disabled">
+									Toggle voice models on to enable real-time voice conversations.
+								</p>
+							{/if}
+						</div>
+					{:else}
+						<!-- Non-OpenAI providers -->
+						<div class="form-section">
+							<div class="section-header">
+								<h3>Models</h3>
+								<span class="selection-count">{formData.models.length} selected</span>
+							</div>
 							<div class="model-grid">
 								{#each currentProviderModels as model}
 									<button
@@ -695,170 +842,37 @@
 												<span class="slider-sm"></span>
 											</label>
 										</div>
-										{#if model.pricing}
-											<div class="model-pricing">
-												<span class="price-tag">
-													<span class="price-label">In:</span> ${model.pricing.input}/M
-												</span>
-												<span class="price-tag">
-													<span class="price-label">Out:</span> ${model.pricing.output}/M
-												</span>
-												{#if model.pricing.cached}
-													<span class="price-tag cached">
-														<span class="price-label">Cached:</span> ${model.pricing.cached}/M
-													</span>
-												{/if}
-											</div>
-										{/if}
 									</button>
 								{/each}
 							</div>
-						{/if}
-					</div>
+						</div>
+					{/if}
 
-					<div class="form-section">
-						<div class="section-header">
-							<h3>
-								<svg
-									width="18"
-									height="18"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-								>
-									<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-									<path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-									<line x1="12" y1="19" x2="12" y2="23" />
-									<line x1="8" y1="23" x2="16" y2="23" />
-								</svg>
-								Voice Models
-							</h3>
-							<div class="section-header-actions">
-								<span class="selection-count">{formData.voiceModels.length} selected</span>
-								<label class="toggle-switch">
-									<input type="checkbox" bind:checked={formData.voiceEnabled} />
-									<span class="slider"></span>
-								</label>
-							</div>
+					{#if errors.submit}
+						<div class="error-message submit-error" role="alert">
+							<SaveError message={errors.submit} />
 						</div>
-						{#if formData.voiceEnabled}
-							<p class="help-text-inline">
-								Enable voice chat to allow users to interact with AI using speech (OpenAI Realtime
-								API).
-							</p>
-							{#if loadingModels}
-								<div class="loading-state">
-									<span class="loading-indicator">Loading models...</span>
-								</div>
-							{:else}
-								<div class="model-grid">
-									{#each filteredVoiceModels as model}
-										<button
-											type="button"
-											class="model-card voice-card"
-											class:selected={formData.voiceModels.includes(model.id)}
-											on:click={() => toggleVoiceModel(model.id)}
-										>
-											<div class="model-card-header">
-												<span class="model-name">{model.id}</span>
-												<label class="toggle-switch-sm">
-													<input
-														type="checkbox"
-														checked={formData.voiceModels.includes(model.id)}
-														on:click|stopPropagation={() => toggleVoiceModel(model.id)}
-													/>
-													<span class="slider-sm"></span>
-												</label>
-											</div>
-											<div class="model-pricing">
-												{#if model.pricing}
-													<div class="price-row">
-														<span class="price-category">Tokens:</span>
-														<span class="price-tag">
-															<span class="price-label">In:</span> ${model.pricing.input}/M
-														</span>
-														<span class="price-tag">
-															<span class="price-label">Out:</span> ${model.pricing.output}/M
-														</span>
-													</div>
-												{/if}
-												{#if model.audioPricing}
-													<div class="price-row">
-														<span class="price-category">Audio:</span>
-														<span class="price-tag audio">
-															<span class="price-label">In:</span> ${model.audioPricing.input}/min
-														</span>
-														<span class="price-tag audio">
-															<span class="price-label">Out:</span> ${model.audioPricing.output}/min
-														</span>
-													</div>
-												{/if}
-											</div>
-										</button>
-									{/each}
-								</div>
-							{/if}
-						{:else}
-							<p class="help-text-inline disabled">
-								Toggle voice models on to enable real-time voice conversations.
-							</p>
-						{/if}
-					</div>
-				{:else}
-					<!-- Non-OpenAI providers -->
-					<div class="form-section">
-						<div class="section-header">
-							<h3>Models</h3>
-							<span class="selection-count">{formData.models.length} selected</span>
-						</div>
-						<div class="model-grid">
-							{#each currentProviderModels as model}
-								<button
-									type="button"
-									class="model-card"
-									class:selected={formData.models.includes(model.id)}
-									on:click={() => toggleModel(model.id)}
-								>
-									<div class="model-card-header">
-										<span class="model-name">{model.id}</span>
-										<label class="toggle-switch-sm">
-											<input
-												type="checkbox"
-												checked={formData.models.includes(model.id)}
-												on:click|stopPropagation={() => toggleModel(model.id)}
-											/>
-											<span class="slider-sm"></span>
-										</label>
-									</div>
-								</button>
-							{/each}
-						</div>
-					</div>
-				{/if}
-
-				{#if errors.submit}
-					<div class="error-message submit-error" role="alert"><SaveError message={errors.submit} /></div>
-				{/if}
-			</div>
-			<div class="modal-footer">
-				<button class="btn btn-secondary" on:click={closeForm}>Cancel</button>
-				<button class="btn btn-primary" on:click={saveKey}>
-					<svg
-						width="18"
-						height="18"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-						<polyline points="17 21 17 13 7 13 7 21" />
-						<polyline points="7 3 7 8 15 8" />
-					</svg>
-					Save Key
-				</button>
-			</div>
+					{/if}
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" on:click={closeForm}>Cancel</button>
+					<button type="submit" class="btn btn-primary">
+						<svg
+							width="18"
+							height="18"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+						>
+							<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+							<polyline points="17 21 17 13 7 13 7 21" />
+							<polyline points="7 3 7 8 15 8" />
+						</svg>
+						Save Key
+					</button>
+				</div>
+			</form>
 		</div>
 	</Dialog>
 {/if}
@@ -1114,7 +1128,6 @@
 		color: var(--color-text-secondary);
 	}
 
-
 	.modal {
 		background: var(--color-surface);
 		border-radius: var(--radius-lg);
@@ -1163,6 +1176,11 @@
 
 	.modal-body {
 		padding: var(--spacing-lg);
+	}
+
+	/* The form is for posting; the dialog lays out body and footer itself. */
+	.key-form {
+		display: contents;
 	}
 
 	.modal-footer {
@@ -1250,11 +1268,7 @@
 	.pricing-summary {
 		margin-bottom: var(--spacing-md);
 		padding: var(--spacing-md);
-		background: linear-gradient(
-			135deg,
-			var(--color-primary-soft),
-			var(--color-secondary-soft)
-		);
+		background: linear-gradient(135deg, var(--color-primary-soft), var(--color-secondary-soft));
 		border-radius: var(--radius-md);
 		border: 1px solid var(--color-border);
 	}
@@ -1391,11 +1405,7 @@
 
 	.model-card.selected {
 		border-color: var(--color-primary);
-		background: linear-gradient(
-			135deg,
-			var(--color-primary-soft),
-			var(--color-secondary-soft)
-		);
+		background: linear-gradient(135deg, var(--color-primary-soft), var(--color-secondary-soft));
 	}
 
 	.model-card-header {

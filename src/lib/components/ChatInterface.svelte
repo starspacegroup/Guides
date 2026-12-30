@@ -225,18 +225,14 @@
 			});
 
 			if (!response.ok) {
+				// The server says why: switched off, rate limited, or the provider's own words.
+				const body = await response.json().catch(() => null);
 				if (response.status === 403) {
-					// Voice chat not enabled
 					voiceAvailable = false;
-					const errorData = await response
-						.json()
-						.catch(() => ({ error: 'Voice chat is not enabled' }));
-					alert(
-						errorData.error || 'Voice chat is not enabled. Please enable it in admin settings.'
-					);
+					alert(body?.message || 'Voice chat is not enabled. Please enable it in admin settings.');
 					return;
 				}
-				throw new Error('Failed to create voice session');
+				throw new Error(body?.message || 'Failed to create voice session');
 			}
 
 			const { token, model } = await response.json();

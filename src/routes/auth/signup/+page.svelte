@@ -26,6 +26,7 @@
 <style>
 	.auth-page {
 		min-height: calc(100vh - 64px);
+		min-height: calc(100svh - 64px);
 		display: flex;
 		align-items: center;
 		justify-content: center;
