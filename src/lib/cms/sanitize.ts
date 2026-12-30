@@ -1,8 +1,10 @@
 function decodeUrlEntities(value: string): string {
 	return value
-		.replace(/&#(?:x([0-9a-f]+)|(\d+));?/gi, (_match, hex: string, decimal: string) =>
-			String.fromCodePoint(Number.parseInt(hex || decimal, hex ? 16 : 10))
-		)
+		.replace(/&#(?:x([0-9a-f]+)|(\d+));?/gi, (_match, hex: string, decimal: string) => {
+			const code = Number.parseInt(hex || decimal, hex ? 16 : 10);
+			// A browser reads a number past the last code point as U+FFFD; fromCodePoint throws.
+			return code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
+		})
 		.replace(/&(amp|colon|newline|tab);/gi, (_match, entity: string) => {
 			const entities: Record<string, string> = { amp: '&', colon: ':', newline: '\n', tab: '\t' };
 			return entities[entity.toLowerCase()];
