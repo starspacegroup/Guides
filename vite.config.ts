@@ -11,7 +11,7 @@ export default defineConfig({
 	test: {
 		name: 'guides',
 		include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.{test,spec}.{js,ts}'],
-		exclude: ['node_modules', 'tests/e2e/**'],
+		exclude: ['node_modules', '.claude/**', 'tests/e2e/**'],
 		environment: 'happy-dom',
 		globals: true,
 		setupFiles: ['./tests/setup.ts'],
@@ -20,6 +20,7 @@ export default defineConfig({
 			reporter: ['text', 'json', 'html', 'lcov'],
 			exclude: [
 				'node_modules/',
+				'.claude/',
 				'tests/',
 				'*.config.{js,ts}',
 				'**/*.d.ts',
