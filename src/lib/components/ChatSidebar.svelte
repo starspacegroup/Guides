@@ -310,7 +310,7 @@
 	}
 
 	.conversation-item.selected {
-		background: var(--color-primary-subtle, rgba(59, 130, 246, 0.1));
+		background: var(--color-primary-soft);
 		color: var(--color-primary);
 	}
 
@@ -351,7 +351,7 @@
 
 	.delete-button:hover {
 		background: var(--color-error);
-		color: white;
+		color: var(--color-on-error);
 	}
 
 	@media (max-width: 768px) {

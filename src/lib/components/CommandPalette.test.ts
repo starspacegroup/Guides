@@ -376,7 +376,7 @@ describe('CommandPalette', () => {
 
 		// Should show generic no-results message (trim whitespace from textContent)
 		const noResults = container.querySelector('.no-results');
-		expect(noResults?.textContent?.trim()).toBe('Type to search commands...');
+		expect(noResults?.textContent?.trim()).toBe('No matches for “write a poem”');
 	});
 
 	it('should not send empty query to AI chat', async () => {

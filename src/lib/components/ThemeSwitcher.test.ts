@@ -14,7 +14,7 @@ describe('ThemeSwitcher', () => {
   it('renders the switcher button with the fixed variant by default', () => {
     render(ThemeSwitcher);
 
-    const button = screen.getByRole('button', { name: /toggle theme/i });
+    const button = screen.getByRole('button', { name: /switch to (dark|light|system) theme/i });
     expect(button).toBeInTheDocument();
     expect(button.classList.contains('fixed')).toBe(true);
   });
@@ -23,7 +23,7 @@ describe('ThemeSwitcher', () => {
     themePreference.set('light');
     render(ThemeSwitcher, { props: { simpleToggle: true, variant: 'inline' } });
 
-    const button = screen.getByRole('button', { name: /toggle theme/i });
+    const button = screen.getByRole('button', { name: /switch to (dark|light|system) theme/i });
     await fireEvent.click(button);
     expect(get(themePreference)).toBe('dark');
 
@@ -34,7 +34,7 @@ describe('ThemeSwitcher', () => {
   it('cycles light, dark, and system preferences in full mode', async () => {
     render(ThemeSwitcher, { props: { variant: 'dropdown' } });
 
-    const button = screen.getByRole('button', { name: /toggle theme/i });
+    const button = screen.getByRole('button', { name: /switch to (dark|light|system) theme/i });
     expect(get(themePreference)).toBe('system');
 
     await fireEvent.click(button);
@@ -51,7 +51,7 @@ describe('ThemeSwitcher', () => {
   it('persists the selected theme preference to localStorage', async () => {
     render(ThemeSwitcher, { props: { simpleToggle: true } });
 
-    const button = screen.getByRole('button', { name: /toggle theme/i });
+    const button = screen.getByRole('button', { name: /switch to (dark|light|system) theme/i });
     await fireEvent.click(button);
 
     expect(localStorage.getItem('theme-preference')).toBe('dark');
@@ -63,9 +63,9 @@ describe('ThemeSwitcher', () => {
 
     expect(get(themePreference)).toBe('system');
     expect(get(resolvedTheme)).toBe('dark');
-    expect(screen.getByRole('button', { name: /toggle theme/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /switch to (dark|light|system) theme/i })).toHaveAttribute(
       'title',
-      'Toggle light mode'
+      'Switch to light theme'
     );
   });
 });

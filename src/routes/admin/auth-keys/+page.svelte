@@ -477,12 +477,12 @@
 	}
 
 	.btn-danger {
-		background: #ef4444;
-		color: white;
+		background: var(--color-error);
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover {
-		background: #dc2626;
+		background: var(--color-error-hover);
 	}
 
 	.btn-icon {
@@ -505,8 +505,8 @@
 	}
 
 	.btn-icon.btn-danger:hover:not(:disabled) {
-		background: #fef2f2;
-		color: #ef4444;
+		background: var(--color-error-soft);
+		color: var(--color-error-text);
 	}
 
 	.btn-icon:disabled {
@@ -659,7 +659,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
+		background: var(--color-overlay);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -754,13 +754,13 @@
 	}
 
 	.form-group input.error {
-		border-color: #ef4444;
+		border-color: var(--color-error);
 	}
 
 	.error-message {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.875rem;
-		color: #ef4444;
+		color: var(--color-error-text);
 	}
 </style>

@@ -504,7 +504,7 @@
 	}
 
 	.app-field input.error {
-		border-color: var(--color-danger, #dc3545);
+		border-color: var(--color-error);
 	}
 
 	.form-group input::placeholder,
@@ -536,7 +536,7 @@
 
 	.required,
 	.error-message {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	.error-message {
@@ -546,9 +546,9 @@
 	}
 
 	.error-banner {
-		background: color-mix(in srgb, var(--color-danger, #dc3545) 10%, var(--color-surface));
-		border: 1px solid var(--color-danger, #dc3545);
-		color: var(--color-danger, #dc3545);
+		background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+		border: 1px solid var(--color-error);
+		color: var(--color-error-text);
 		padding: var(--spacing-sm) var(--spacing-md);
 		border-radius: var(--radius-md);
 		font-size: 0.875rem;

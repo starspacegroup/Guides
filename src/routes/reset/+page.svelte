@@ -247,7 +247,7 @@
 	}
 
 	.error-message {
-		color: var(--color-error);
+		color: var(--color-error-text);
 		font-size: 0.875rem;
 		margin-bottom: var(--spacing-md);
 	}
@@ -274,7 +274,7 @@
 
 	.btn-danger {
 		background: var(--color-error);
-		color: white;
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover:not(:disabled) {

@@ -749,7 +749,7 @@
 
 	.cms-type-card:hover {
 		border-color: var(--color-primary);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+		box-shadow: 0 2px 8px color-mix(in srgb, var(--color-overlay) 12%, transparent);
 	}
 
 	.cms-type-card-link {
@@ -894,8 +894,8 @@
 		align-items: center;
 		padding: var(--spacing-xs) var(--spacing-sm);
 		background: none;
-		color: var(--color-error, #dc2626);
-		border: 1px solid var(--color-error, #dc2626);
+		color: var(--color-error-text);
+		border: 1px solid var(--color-error);
 		border-radius: var(--radius-md);
 		font-size: 0.8125rem;
 		cursor: pointer;
@@ -903,7 +903,7 @@
 	}
 
 	.btn-danger-outline:hover {
-		background: var(--color-error, #dc2626);
+		background: var(--color-error);
 		color: var(--color-background);
 	}
 
@@ -911,7 +911,7 @@
 		display: inline-flex;
 		align-items: center;
 		padding: var(--spacing-xs) var(--spacing-sm);
-		background: var(--color-error, #dc2626);
+		background: var(--color-error);
 		color: var(--color-background);
 		border: none;
 		border-radius: var(--radius-md);
@@ -946,15 +946,15 @@
 	}
 
 	.btn-icon-danger:hover:not(:disabled) {
-		color: var(--color-error, #dc2626);
-		border-color: var(--color-error, #dc2626);
+		color: var(--color-error-text);
+		border-color: var(--color-error);
 	}
 
 	/* ─── Modal ─────────────────────────────────────────────────────────────── */
 	.modal-overlay {
 		position: fixed;
 		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
+		background: var(--color-overlay);
 		display: flex;
 		align-items: flex-start;
 		justify-content: center;
@@ -1051,7 +1051,7 @@
 	.editor-error {
 		margin: var(--spacing-md) var(--spacing-lg) 0;
 		padding: var(--spacing-sm) var(--spacing-md);
-		background: var(--color-error, #dc2626);
+		background: var(--color-error);
 		color: var(--color-background);
 		border-radius: var(--radius-md);
 		font-size: 0.875rem;
@@ -1108,7 +1108,7 @@
 	}
 
 	.required {
-		color: var(--color-error, #dc2626) !important;
+		color: var(--color-error-text) !important;
 	}
 
 	/* ─── Settings ──────────────────────────────────────────────────────────── */
@@ -1232,7 +1232,7 @@
 		align-items: center;
 		gap: var(--spacing-sm);
 		font-size: 0.8125rem;
-		color: var(--color-error, #dc2626);
+		color: var(--color-error-text);
 	}
 
 	/* ─── Responsive ────────────────────────────────────────────────────────── */

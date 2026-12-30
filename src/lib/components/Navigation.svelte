@@ -785,7 +785,7 @@
 	}
 
 	.logout-item {
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 
 	.logout-item:hover {

@@ -41,7 +41,7 @@
 	}
 
 	function inkColor(ink: 'light' | 'dark'): string {
-		return ink === 'light' ? '#ffffff' : '#0b1020';
+		return ink === 'light' ? 'var(--color-ink-light)' : 'var(--color-ink-dark)';
 	}
 
 	/**

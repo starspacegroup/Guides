@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
 	SHORTCUTS,
 	hasOpenOverlay,
@@ -13,6 +13,10 @@ function key(init: KeyboardEventInit & { key: string }, target?: Element) {
 	if (target) Object.defineProperty(event, 'target', { value: target });
 	return event;
 }
+
+afterEach(() => {
+	document.body.innerHTML = '';
+});
 
 describe('shortcut registry', () => {
 	it('lists each shortcut once', () => {

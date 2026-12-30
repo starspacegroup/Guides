@@ -7,12 +7,28 @@ const canUseBrowserApis =
 	typeof window !== 'undefined' &&
 	typeof window.matchMedia === 'function';
 
-function hasLocalStorageReadApi(): boolean {
-	return typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function';
+const STORAGE_KEY = 'theme-preference';
+
+/** A missing or unknown value means "system". */
+function asPreference(value: unknown): ThemePreference {
+	return value === 'light' || value === 'dark' ? value : 'system';
 }
 
-function hasLocalStorageWriteApi(): boolean {
-	return typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function';
+// Storage can throw on read or write (blocked cookies, private mode, full quota).
+function readStored(): ThemePreference {
+	try {
+		return asPreference(localStorage.getItem(STORAGE_KEY));
+	} catch {
+		return 'system';
+	}
+}
+
+function writeStored(value: ThemePreference): void {
+	try {
+		localStorage.setItem(STORAGE_KEY, value);
+	} catch {
+		// The choice still applies to this page.
+	}
 }
 
 // Get system theme preference
@@ -23,19 +39,8 @@ function getSystemTheme(): ResolvedTheme {
 	return 'light';
 }
 
-// Initialize theme preference from localStorage
-function getInitialThemePreference(): ThemePreference {
-	if (canUseBrowserApis && hasLocalStorageReadApi()) {
-		const stored = localStorage.getItem('theme-preference') as ThemePreference;
-		if (stored === 'light' || stored === 'dark' || stored === 'system') {
-			return stored;
-		}
-	}
-	return 'system'; // Default to system
-}
-
 // Store for user's theme preference (light, dark, or system)
-export const themePreference = writable<ThemePreference>(getInitialThemePreference());
+export const themePreference = writable<ThemePreference>(canUseBrowserApis ? readStored() : 'system');
 
 // Store for system theme (light or dark)
 export const systemTheme = writable<ResolvedTheme>(getSystemTheme());
@@ -53,9 +58,12 @@ export const resolvedTheme = derived(
 
 // Subscribe to preference changes and update localStorage
 if (canUseBrowserApis) {
-	themePreference.subscribe((value) => {
-		if (hasLocalStorageWriteApi()) {
-			localStorage.setItem('theme-preference', value);
+	themePreference.subscribe(writeStored);
+
+	// Another tab changed the choice. A null key means storage was cleared.
+	window.addEventListener('storage', (event) => {
+		if (event.key === STORAGE_KEY || event.key === null) {
+			themePreference.set(asPreference(event.newValue));
 		}
 	});
 

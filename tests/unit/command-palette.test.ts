@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { themePreference } from '../../src/lib/stores/theme';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CommandPalette from '../../src/lib/components/CommandPalette.svelte';
 
@@ -176,6 +177,7 @@ describe('command palette: results', () => {
 	});
 
 	it('ends a theme preview when closed from outside or when the query changes', async () => {
+		themePreference.set('light');
 		const p = await setup();
 		await p.open();
 		await p.type('dark theme');

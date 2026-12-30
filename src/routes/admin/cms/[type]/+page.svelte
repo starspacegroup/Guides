@@ -441,9 +441,9 @@
 	function getStatusColor(status: string): string {
 		switch (status) {
 			case 'published':
-				return 'var(--color-success, #22c55e)';
+				return 'var(--color-success-text)';
 			case 'draft':
-				return 'var(--color-warning, #f59e0b)';
+				return 'var(--color-warning-text)';
 			case 'archived':
 				return 'var(--color-text-secondary)';
 			default:
@@ -1647,8 +1647,8 @@
 	}
 
 	.btn-danger {
-		background: var(--color-danger, #dc3545);
-		color: #fff;
+		background: var(--color-error);
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover:not(:disabled) {
@@ -1680,14 +1680,14 @@
 	}
 
 	.btn-icon-danger:hover {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	/* Modal */
 	.modal-overlay {
 		position: fixed;
 		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
+		background: var(--color-overlay);
 		display: flex;
 		align-items: flex-start;
 		justify-content: center;
@@ -1796,7 +1796,7 @@
 	}
 
 	.form-group input.error {
-		border-color: var(--color-danger, #dc3545);
+		border-color: var(--color-error);
 	}
 
 	.form-group input::placeholder,
@@ -1827,20 +1827,20 @@
 	}
 
 	.required {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	.error-message {
 		display: block;
 		font-size: 0.75rem;
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 		margin-top: 0.25rem;
 	}
 
 	.error-banner {
-		background: color-mix(in srgb, var(--color-danger, #dc3545) 10%, var(--color-surface));
-		border: 1px solid var(--color-danger, #dc3545);
-		color: var(--color-danger, #dc3545);
+		background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+		border: 1px solid var(--color-error);
+		color: var(--color-error-text);
 		padding: var(--spacing-sm) var(--spacing-md);
 		border-radius: var(--radius-md);
 		font-size: 0.875rem;

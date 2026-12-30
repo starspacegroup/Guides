@@ -751,11 +751,11 @@
 	}
 
 	.btn-danger {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	.btn-danger:hover {
-		background: rgba(220, 53, 69, 0.1);
+		background: var(--color-error-soft);
 	}
 
 	.btn-icon:disabled,
@@ -768,7 +768,7 @@
 	.modal-overlay {
 		position: fixed;
 		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
+		background: var(--color-overlay);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -861,22 +861,22 @@
 	}
 
 	.form-group input.error {
-		border-color: var(--color-danger, #dc3545);
+		border-color: var(--color-error);
 	}
 
 	.error-message {
 		display: block;
 		margin-top: var(--spacing-xs);
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 		font-size: 0.875rem;
 	}
 
 	.error-banner {
 		padding: var(--spacing-md);
-		background: rgba(220, 53, 69, 0.1);
-		border: 1px solid var(--color-danger, #dc3545);
+		background: var(--color-error-soft);
+		border: 1px solid var(--color-error);
 		border-radius: var(--radius-md);
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 		margin-bottom: var(--spacing-lg);
 	}
 

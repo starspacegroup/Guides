@@ -821,7 +821,7 @@
 			var(--color-surface);
 		border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
 		box-shadow:
-			inset 0 1px 0 color-mix(in srgb, var(--color-background) 10%, white),
+			inset 0 1px 0 color-mix(in srgb, var(--color-background) 10%, var(--color-ink-light)),
 			0 0 0 1px color-mix(in srgb, var(--color-background) 14%, transparent);
 	}
 

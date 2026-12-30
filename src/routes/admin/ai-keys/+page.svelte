@@ -921,12 +921,12 @@
 	}
 
 	.btn-danger {
-		background: #ef4444;
-		color: white;
+		background: var(--color-error);
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover {
-		background: #dc2626;
+		background: var(--color-error-hover);
 	}
 
 	.btn-icon {
@@ -949,8 +949,8 @@
 	}
 
 	.btn-icon.btn-danger:hover {
-		background: #fef2f2;
-		color: #ef4444;
+		background: var(--color-error-soft);
+		color: var(--color-error-text);
 	}
 
 	.btn-icon-sm {
@@ -1101,7 +1101,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
+		background: var(--color-overlay);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -1209,28 +1209,28 @@
 	}
 
 	.form-group input.error {
-		border-color: #ef4444;
+		border-color: var(--color-error);
 	}
 
 	.error-message {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.875rem;
-		color: #ef4444;
+		color: var(--color-error-text);
 	}
 
 	.warning-message {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.813rem;
-		color: #f59e0b;
+		color: var(--color-warning-text);
 	}
 
 	.success-hint {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.813rem;
-		color: #10b981;
+		color: var(--color-success-text);
 	}
 
 	.loading-indicator {
@@ -1245,8 +1245,8 @@
 		padding: var(--spacing-md);
 		background: linear-gradient(
 			135deg,
-			var(--color-primary-soft, rgba(99, 102, 241, 0.1)),
-			var(--color-secondary-soft, rgba(139, 92, 246, 0.1))
+			var(--color-primary-soft),
+			var(--color-secondary-soft)
 		);
 		border-radius: var(--radius-md);
 		border: 1px solid var(--color-border);
@@ -1386,8 +1386,8 @@
 		border-color: var(--color-primary);
 		background: linear-gradient(
 			135deg,
-			var(--color-primary-soft, rgba(99, 102, 241, 0.1)),
-			var(--color-secondary-soft, rgba(139, 92, 246, 0.05))
+			var(--color-primary-soft),
+			var(--color-secondary-soft)
 		);
 	}
 
@@ -1440,13 +1440,13 @@
 	}
 
 	.price-tag.cached {
-		background: rgba(16, 185, 129, 0.1);
-		color: #10b981;
+		background: var(--color-success-soft);
+		color: var(--color-success-text);
 	}
 
 	.price-tag.audio {
-		background: rgba(139, 92, 246, 0.1);
-		color: var(--color-secondary, #8b5cf6);
+		background: var(--color-secondary-soft);
+		color: var(--color-secondary);
 	}
 
 	.price-label {
@@ -1568,7 +1568,7 @@
 	.submit-error {
 		margin-top: var(--spacing-md);
 		padding: var(--spacing-sm);
-		background: rgba(239, 68, 68, 0.1);
+		background: var(--color-error-soft);
 		border-radius: var(--radius-md);
 	}
 

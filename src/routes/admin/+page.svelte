@@ -399,15 +399,15 @@
 	}
 
 	.status-success {
-		background-color: rgba(34, 197, 94, 0.1);
-		color: rgb(34, 197, 94);
-		border: 1px solid rgba(34, 197, 94, 0.3);
+		background-color: var(--color-success-soft);
+		color: var(--color-success-text);
+		border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
 	}
 
 	.status-warning {
-		background-color: rgba(234, 179, 8, 0.1);
-		color: rgb(234, 179, 8);
-		border: 1px solid rgba(234, 179, 8, 0.3);
+		background-color: var(--color-warning-soft);
+		color: var(--color-warning-text);
+		border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
 	}
 
 	.hint {
@@ -467,7 +467,7 @@
 		left: 3px;
 		width: 20px;
 		height: 20px;
-		background: white;
+		background: var(--color-ink-light);
 		border-radius: 50%;
 		transition: transform var(--transition-fast);
 	}
@@ -477,7 +477,7 @@
 	}
 
 	.error-text {
-		color: var(--color-error);
+		color: var(--color-error-text);
 		font-size: 0.8rem;
 		margin-top: var(--spacing-sm);
 	}
