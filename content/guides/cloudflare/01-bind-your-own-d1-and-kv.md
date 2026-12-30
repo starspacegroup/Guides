@@ -31,7 +31,7 @@ Three states are wrong, and all three are silent:
 
 - Parse the config line by line with no dependencies, so the guard runs before `install`.
 - Offer a warn-only mode for local commands, so a fresh clone can run the dev server before a Cloudflare account exists.
-- Keep a separate database and namespace for preview and staging.
+- Keep a separate database and namespace for preview and staging. On Pages, bind them under `[env.preview]`; `preview_database_id` and `preview_id` affect only `wrangler dev`.
 
 ## Pattern
 

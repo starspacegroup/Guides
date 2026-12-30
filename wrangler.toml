@@ -40,3 +40,19 @@ preview_id = "71cb9f13b718488d83685844d0ea4311"
 # To find your GitHub ID: visit https://api.github.com/users/YOUR_USERNAME
 # GITHUB_OWNER_ID = "YOUR_GITHUB_USER_ID_HERE"
 
+
+# Pages preview deployments (every pull request and branch). Without this block
+# they use the production D1 and KV: preview_database_id and preview_id above are
+# read only by `wrangler dev`. Bindings and vars are not inherited, so repeat all
+# of them here. Schema: bun run db:migrate:preview
+[env.preview.vars]
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "guides-db-preview"
+database_id = "75a71718-ce9d-4e51-85e1-a090045d4f15"
+migrations_dir = "./migrations"
+
+[[env.preview.kv_namespaces]]
+binding = "KV"
+id = "71cb9f13b718488d83685844d0ea4311"
