@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+
 	let displayName = 'Mona Geller';
 	let draftName = displayName;
 	let profileDraft = {
@@ -8,10 +10,31 @@
 	};
 	let editingInline = false;
 	let fullEditorOpen = false;
+	let nameInput: HTMLInputElement;
+	let editButton: HTMLButtonElement;
+
+	async function startInlineEdit() {
+		draftName = displayName;
+		editingInline = true;
+		await tick();
+		nameInput?.focus();
+	}
+
+	async function endInlineEdit() {
+		editingInline = false;
+		await tick();
+		editButton?.focus();
+	}
+
+	function handleInlineKey(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		endInlineEdit();
+	}
 
 	function saveInlineEdit() {
 		displayName = draftName.trim() || displayName;
-		editingInline = false;
+		endInlineEdit();
 	}
 
 	function openFullEditor() {
@@ -44,10 +67,15 @@
 			<p class="inline-edit-demo__eyebrow">Inline edit</p>
 			{#if editingInline}
 				<form class="inline-edit-demo__inline-form" on:submit|preventDefault={saveInlineEdit}>
-					<input bind:value={draftName} aria-label="Display name" />
+					<input
+						bind:this={nameInput}
+						bind:value={draftName}
+						on:keydown={handleInlineKey}
+						aria-label="Display name"
+					/>
 					<div class="inline-edit-demo__actions">
 						<button type="submit">Save</button>
-						<button type="button" on:click={() => (editingInline = false)}>Cancel</button>
+						<button type="button" on:click={endInlineEdit}>Cancel</button>
 					</div>
 				</form>
 			{:else}
@@ -56,7 +84,7 @@
 						<strong>{displayName}</strong>
 						<p>One field. Immediate feedback.</p>
 					</div>
-					<button type="button" on:click={() => (editingInline = true)}>Edit name</button>
+					<button bind:this={editButton} type="button" on:click={startInlineEdit}>Edit name</button>
 				</div>
 			{/if}
 		</div>

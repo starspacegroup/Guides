@@ -1,10 +1,42 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+
 	type PreviewTheme = 'light' | 'dark';
 	type ThemePreference = 'light' | 'dark' | 'system';
 
 	let themePreference: ThemePreference = 'system';
 	let systemTheme: PreviewTheme = 'light';
 	let menuOpen = false;
+	let menuTrigger: HTMLButtonElement;
+	let menu: HTMLDivElement;
+
+	const menuItems = () => Array.from(menu.querySelectorAll('button'));
+
+	async function toggleMenu() {
+		menuOpen = !menuOpen;
+		if (!menuOpen) return;
+		await tick();
+		(menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? menuItems()[0])?.focus();
+	}
+
+	function closeMenu() {
+		menuOpen = false;
+		menuTrigger?.focus();
+	}
+
+	function handleMenuKey(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			closeMenu();
+			return;
+		}
+		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+		event.preventDefault();
+		const items = menuItems();
+		const at = items.indexOf(document.activeElement as HTMLButtonElement);
+		const step = event.key === 'ArrowDown' ? 1 : -1;
+		items[(at + step + items.length) % items.length]?.focus();
+	}
 
 	function buildPreviewStyle(theme: PreviewTheme) {
 		const prefix = `--color-demo-theme-toggle-${theme}`;
@@ -48,7 +80,7 @@
 
 	function selectTheme(nextPreference: ThemePreference) {
 		themePreference = nextPreference;
-		menuOpen = false;
+		closeMenu();
 	}
 
 	function toggleSystemTheme() {
@@ -104,13 +136,21 @@
 						class="theme-toggle-next-action-demo__menu-trigger"
 						aria-haspopup="menu"
 						aria-expanded={menuOpen}
-						on:click={() => (menuOpen = !menuOpen)}
+						bind:this={menuTrigger}
+						on:click={toggleMenu}
 					>
 						Theme menu
 					</button>
 
 					{#if menuOpen}
-						<div class="theme-toggle-next-action-demo__menu" role="menu" aria-label="Theme options">
+						<div
+							class="theme-toggle-next-action-demo__menu"
+							role="menu"
+							aria-label="Theme options"
+							tabindex="-1"
+							bind:this={menu}
+							on:keydown={handleMenuKey}
+						>
 							<button
 								type="button"
 								role="menuitemradio"

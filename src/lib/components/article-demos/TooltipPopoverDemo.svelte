@@ -5,6 +5,7 @@
 	let showPopover = false;
 	let popoverTrigger: HTMLButtonElement | null = null;
 	let firstPopoverAction: HTMLButtonElement | null = null;
+	let popoverAnchor: HTMLDivElement;
 
 	const tooltipId = 'tooltip-popover-demo-tooltip';
 	const popoverId = 'tooltip-popover-demo-panel';
@@ -27,27 +28,35 @@
 		popoverTrigger?.focus();
 	}
 
+	// Escape is marked as used only when it closed something, so the page keeps it otherwise.
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			closePopover();
-		}
+		if (event.key !== 'Escape' || (!showPopover && !showTooltip)) return;
+		event.preventDefault();
+		showTooltip = false;
+		closePopover();
+	}
+
+	function handleOutsideClick(event: MouseEvent) {
+		if (showPopover && !popoverAnchor.contains(event.target as Node)) showPopover = false;
 	}
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window on:keydown={handleKeydown} on:click={handleOutsideClick} />
 
 <section class="tooltip-popover-demo" data-header-demo="tooltip-vs-popover">
 	<div class="tooltip-popover-demo__frame">
 		<div class="tooltip-popover-demo__column">
 			<p class="tooltip-popover-demo__eyebrow">Tooltip</p>
-			<div class="tooltip-popover-demo__anchor">
+			<div
+				class="tooltip-popover-demo__anchor"
+				role="presentation"
+				on:mouseenter={() => (showTooltip = true)}
+				on:mouseleave={() => (showTooltip = false)}
+			>
 				<button
 					type="button"
 					aria-label="Show tooltip help"
 					aria-describedby={tooltipId}
-					on:mouseenter={() => (showTooltip = true)}
-					on:mouseleave={() => (showTooltip = false)}
 					on:focus={() => (showTooltip = true)}
 					on:blur={() => (showTooltip = false)}
 				>
@@ -61,7 +70,7 @@
 
 		<div class="tooltip-popover-demo__column">
 			<p class="tooltip-popover-demo__eyebrow">Popover</p>
-			<div class="tooltip-popover-demo__anchor">
+			<div class="tooltip-popover-demo__anchor" bind:this={popoverAnchor}>
 				<button
 					bind:this={popoverTrigger}
 					type="button"
@@ -76,6 +85,7 @@
 					<div id={popoverId} class="tooltip-popover-demo__popover" role="dialog" aria-label="Formatting actions">
 						<button bind:this={firstPopoverAction} type="button">Bold</button>
 						<button type="button">Link</button>
+						<button type="button" on:click={closePopover}>Close</button>
 					</div>
 				{/if}
 			</div>

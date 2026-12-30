@@ -10,7 +10,7 @@
 	];
 
 	const pageSize = 2;
-	type AriaSort = 'ascending' | 'descending' | 'none';
+	type AriaSort = 'ascending' | 'descending' | undefined;
 
 	function readSearchParam(name: string): string | null {
 		if (typeof window === 'undefined') {
@@ -25,7 +25,7 @@
 	}
 
 	function getInitialSortDirection(): SortDirection {
-		return readSearchParam('direction') === 'desc' ? 'desc' : 'asc';
+		return readSearchParam('dir') === 'desc' ? 'desc' : 'asc';
 	}
 
 	function getInitialPage(): number {
@@ -38,26 +38,25 @@
 	let page = getInitialPage();
 
 	function toggleSort(column: SortKey) {
-		if (sortBy === column) {
-			sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
-		} else {
-			sortBy = column;
-			sortDirection = 'asc';
-			page = 1;
-		}
+		sortDirection = sortBy === column && sortDirection === 'asc' ? 'desc' : 'asc';
+		sortBy = column;
+		page = 1;
 	}
 
 	$: sortedRows = [...rows].sort((left, right) => {
 		const a = left[sortBy];
 		const b = right[sortBy];
-		if (a === b) return 0;
+		// The name is unique, so it makes the order total.
+		if (a === b) return left.name.localeCompare(right.name);
 		const comparison = a > b ? 1 : -1;
 		return sortDirection === 'asc' ? comparison : -comparison;
 	});
-	$: nameSort = (sortBy === 'name' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') as AriaSort;
-	$: seatsSort = (sortBy === 'seats' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none') as AriaSort;
+	$: nameSort = (sortBy === 'name' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined) as AriaSort;
+	$: seatsSort = (sortBy === 'seats' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined) as AriaSort;
 	$: totalPages = Math.ceil(sortedRows.length / pageSize);
 	$: page = Math.min(Math.max(page, 1), totalPages);
+	$: range = `${(page - 1) * pageSize + 1} to ${Math.min(page * pageSize, rows.length)} of ${rows.length}`;
+	$: arrow = sortDirection === 'asc' ? '▲' : '▼';
 	$: visibleRows = sortedRows.slice((page - 1) * pageSize, page * pageSize);
 	$: syncTableState(sortBy, sortDirection, page);
 
@@ -68,7 +67,7 @@
 
 		const nextUrl = new URL(window.location.href);
 		nextUrl.searchParams.set('sort', activeSort);
-		nextUrl.searchParams.set('direction', activeDirection);
+		nextUrl.searchParams.set('dir', activeDirection);
 		nextUrl.searchParams.set('page', String(currentPage));
 		window.history.replaceState({}, '', nextUrl);
 	}
@@ -83,11 +82,13 @@
 					<th aria-sort={nameSort}>
 						<button type="button" aria-label="Sort by name" on:click={() => toggleSort('name')}>
 							Name
+							{#if nameSort}<span aria-hidden="true">{arrow}</span>{/if}
 						</button>
 					</th>
 					<th aria-sort={seatsSort}>
 						<button type="button" aria-label="Sort by seats" on:click={() => toggleSort('seats')}>
 							Seats
+							{#if seatsSort}<span aria-hidden="true">{arrow}</span>{/if}
 						</button>
 					</th>
 				</tr>
@@ -103,7 +104,7 @@
 		</table>
 
 		<div class="table-demo__footer">
-			<span>Page {page} of {totalPages}</span>
+			<span>{range}</span>
 			<div>
 				<button type="button" on:click={() => (page = Math.max(1, page - 1))} disabled={page === 1}>Prev</button>
 				<button type="button" on:click={() => (page = Math.min(totalPages, page + 1))} disabled={page === totalPages}>Next</button>
