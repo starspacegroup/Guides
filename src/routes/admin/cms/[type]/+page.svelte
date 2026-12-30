@@ -5,6 +5,7 @@
   create/edit modals, and delete confirmation.
 -->
 <script lang="ts">
+	import Dialog from '$lib/components/Dialog.svelte';
 	import RichTextEditor from '$lib/components/RichTextEditor.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
@@ -249,6 +250,7 @@
 	}
 
 	function confirmDelete(item: any) {
+		errors = {};
 		deletingItem = item;
 		showDeleteConfirm = true;
 	}
@@ -787,12 +789,7 @@
 
 <!-- Create/Edit Modal -->
 {#if showCreateModal || showEditModal}
-	<div
-		class="modal-overlay"
-		on:click|self={closeModals}
-		on:keydown={(e) => e.key === 'Escape' && closeModals()}
-		role="presentation"
-	>
+	<Dialog label="{showCreateModal ? 'Create' : 'Edit'} {contentType.name.replace(/s$/, '')}" onClose={closeModals}>
 		<div
 			class="modal"
 			role="dialog"
@@ -1060,18 +1057,13 @@
 				{/if}
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <!-- Delete Confirmation Modal -->
 {#if showDeleteConfirm && deletingItem}
-	<div
-		class="modal-overlay"
-		on:click|self={closeModals}
-		on:keydown={(e) => e.key === 'Escape' && closeModals()}
-		role="presentation"
-	>
-		<div class="modal modal-sm" role="dialog" aria-modal="true" aria-label="Confirm deletion">
+	<Dialog label="Confirm deletion" onClose={closeModals} closeOnBackdrop>
+		<div class="modal modal-sm">
 			<div class="modal-header">
 				<h2>Delete {contentType.name.replace(/s$/, '')}</h2>
 				<button class="btn-close" on:click={closeModals} aria-label="Close">&times;</button>
@@ -1081,6 +1073,9 @@
 					Are you sure you want to delete <strong>{deletingItem.title}</strong>? This action cannot
 					be undone.
 				</p>
+				{#if errors.general}
+					<div class="error-banner" role="alert">{errors.general}</div>
+				{/if}
 			</div>
 			<div class="modal-footer">
 				<button class="btn btn-secondary" on:click={closeModals} disabled={isLoading}>Cancel</button
@@ -1090,7 +1085,7 @@
 				</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>

@@ -1,97 +1,16 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import Dialog from '$lib/components/Dialog.svelte';
 
 	let isOpen = false;
-	let triggerButton: HTMLButtonElement | null = null;
-	let closeButton: HTMLButtonElement | null = null;
-	let keepEditingButton: HTMLButtonElement | null = null;
-	let previousBodyOverflow = '';
-	let isBodyScrollLocked = false;
 
-	function lockBodyScroll() {
-		if (typeof document === 'undefined' || isBodyScrollLocked) {
-			return;
-		}
-
-		previousBodyOverflow = document.body.style.overflow;
-		document.body.style.overflow = 'hidden';
-		isBodyScrollLocked = true;
-	}
-
-	function unlockBodyScroll() {
-		if (typeof document === 'undefined' || !isBodyScrollLocked) {
-			return;
-		}
-
-		document.body.style.overflow = previousBodyOverflow;
-		previousBodyOverflow = '';
-		isBodyScrollLocked = false;
-	}
-
-	function getFocusableButtons() {
-		return [closeButton, keepEditingButton].filter(Boolean) as HTMLButtonElement[];
-	}
-
-	async function openDialog() {
+	function openDialog() {
 		isOpen = true;
-		lockBodyScroll();
-		await tick();
-		closeButton?.focus();
 	}
 
 	function closeDialog() {
 		isOpen = false;
-		unlockBodyScroll();
-		triggerButton?.focus();
 	}
-
-	function handleOverlayClick(event: MouseEvent) {
-		if (event.target === event.currentTarget) {
-			closeDialog();
-		}
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (!isOpen) {
-			return;
-		}
-
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			closeDialog();
-			return;
-		}
-
-		if (event.key !== 'Tab') {
-			return;
-		}
-
-		const focusableButtons = getFocusableButtons();
-		if (focusableButtons.length === 0) {
-			return;
-		}
-
-		const first = focusableButtons[0];
-		const last = focusableButtons[focusableButtons.length - 1];
-		const active = document.activeElement;
-
-		if (!event.shiftKey && active === last) {
-			event.preventDefault();
-			first.focus();
-		}
-
-		if (event.shiftKey && active === first) {
-			event.preventDefault();
-			last.focus();
-		}
-	}
-
-	onDestroy(() => {
-		unlockBodyScroll();
-	});
 </script>
-
-<svelte:window on:keydown={handleKeydown} />
 
 <section class="modal-dialog-focus-demo" data-header-demo="modal-dialog-focus-and-close">
 	<div class="modal-dialog-focus-demo__frame">
@@ -104,8 +23,7 @@
 		</div>
 
 		<button
-			bind:this={triggerButton}
-			type="button"
+						type="button"
 			class="modal-dialog-focus-demo__trigger"
 			on:click={openDialog}
 			aria-haspopup="dialog"
@@ -114,21 +32,18 @@
 		</button>
 
 		{#if isOpen}
-			<div class="modal-dialog-focus-demo__overlay" role="presentation" on:click={handleOverlayClick}>
-				<section
+			<Dialog label="Delete project" onClose={closeDialog} closeOnBackdrop>
+			<section
 					class="modal-dialog-focus-demo__panel"
-					role="dialog"
-					aria-modal="true"
-					aria-label="Delete project"
 				>
 					<div class="modal-dialog-focus-demo__header">
 						<p class="modal-dialog-focus-demo__eyebrow">Modal example</p>
 						<button
-							bind:this={closeButton}
 							type="button"
 							class="modal-dialog-focus-demo__icon-button"
 							on:click={closeDialog}
 							aria-label="Close dialog"
+						data-autofocus
 						>
 							×
 						</button>
@@ -145,7 +60,7 @@
 					</ul>
 
 					<div class="modal-dialog-focus-demo__actions">
-						<button bind:this={keepEditingButton} type="button" class="modal-dialog-focus-demo__secondary" on:click={closeDialog}>
+						<button type="button" class="modal-dialog-focus-demo__secondary" on:click={closeDialog}>
 							Keep editing
 						</button>
 						<button type="button" class="modal-dialog-focus-demo__danger" on:click={closeDialog}>
@@ -153,7 +68,7 @@
 						</button>
 					</div>
 				</section>
-			</div>
+			</Dialog>
 		{/if}
 	</div>
 </section>
@@ -211,18 +126,6 @@
 		color: var(--color-text);
 		font-weight: 600;
 		cursor: pointer;
-	}
-
-	.modal-dialog-focus-demo__overlay {
-		position: fixed;
-		inset: 0;
-		display: grid;
-		place-items: center;
-		padding: clamp(var(--spacing-sm), 4vw, var(--spacing-lg));
-		background: color-mix(in srgb, var(--color-background) 58%, transparent);
-		backdrop-filter: blur(10px);
-		-webkit-backdrop-filter: blur(10px);
-		z-index: 40;
 	}
 
 	.modal-dialog-focus-demo__panel {

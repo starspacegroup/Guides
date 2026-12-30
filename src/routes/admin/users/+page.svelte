@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Dialog from '$lib/components/Dialog.svelte';
 	import type { PageData } from './$types';
 
 	export let data: PageData;
@@ -394,12 +395,8 @@
 </div>
 
 {#if showInviteModal}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeInviteModal}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-		<div class="modal" on:click|stopPropagation role="dialog" aria-modal="true">
+	<Dialog label="Invite GitHub User" onClose={closeInviteModal}>
+		<div class="modal">
 			<div class="modal-header">
 				<h2>Invite GitHub User</h2>
 				<button aria-label="Close" class="btn-close" on:click={closeInviteModal}>
@@ -458,7 +455,7 @@
 				<button class="btn btn-primary" on:click={inviteUser}>Send Invite</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Dialog from '$lib/components/Dialog.svelte';
 	import { onMount } from 'svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
@@ -36,6 +37,7 @@
 	let visibleKeys: Record<string, boolean> = {};
 	let showDeleteConfirm = false;
 	let deletingKeyId: string | null = null;
+	let deleteError = '';
 
 	// OpenAI models loaded from API
 	let openaiChatModels: ModelWithPricing[] = [];
@@ -281,10 +283,12 @@
 	function closeDeleteConfirm() {
 		deletingKeyId = null;
 		showDeleteConfirm = false;
+		deleteError = '';
 	}
 
 	async function confirmDelete() {
 		if (!deletingKeyId) return;
+		deleteError = '';
 
 		try {
 			const response = await fetch(`/api/admin/ai-keys/${deletingKeyId}`, {
@@ -294,9 +298,13 @@
 			if (response.ok) {
 				keys = keys.filter((k: any) => k.id !== deletingKeyId);
 				closeDeleteConfirm();
+			} else {
+				const body = await response.json().catch(() => null);
+				deleteError = body?.message || `Failed to delete the key (${response.status})`;
 			}
 		} catch (error) {
 			console.error('Failed to delete key:', error);
+			deleteError = 'Failed to delete the key';
 		}
 	}
 
@@ -521,12 +529,8 @@
 </div>
 
 {#if showForm}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeForm}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="modal modal-lg" on:click|stopPropagation>
+	<Dialog label={editingKey ? 'Edit AI Key' : 'Add New AI Key'} onClose={closeForm}>
+		<div class="modal modal-lg">
 			<div class="modal-header">
 				<h2>{editingKey ? 'Edit AI Key' : 'Add New AI Key'}</h2>
 				<button class="btn-close" on:click={closeForm} aria-label="Close">
@@ -840,28 +844,27 @@
 				</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 {#if showDeleteConfirm}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeDeleteConfirm}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="modal modal-sm" on:click|stopPropagation>
+	<Dialog label="Confirm Deletion" onClose={closeDeleteConfirm} closeOnBackdrop>
+		<div class="modal modal-sm">
 			<div class="modal-header">
 				<h2>Confirm Deletion</h2>
 			</div>
 			<div class="modal-body">
 				<p>Are you sure you want to delete this AI provider key? This action cannot be undone.</p>
+				{#if deleteError}
+					<p class="error-message" role="alert">{deleteError}</p>
+				{/if}
 			</div>
 			<div class="modal-footer">
 				<button class="btn btn-secondary" on:click={closeDeleteConfirm}>Cancel</button>
 				<button class="btn btn-danger" on:click={confirmDelete}>Confirm</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>

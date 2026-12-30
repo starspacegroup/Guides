@@ -6,6 +6,7 @@
   System content types (from registry) can be edited but not deleted.
 -->
 <script lang="ts">
+	import Dialog from '$lib/components/Dialog.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
 
@@ -443,13 +444,11 @@
 
 <!-- ─── Content Type Editor Modal ─────────────────────────────────────────── -->
 {#if showEditor}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeEditor}>
-		<div class="modal-content" on:click|stopPropagation>
+	<Dialog label="{editingTypeId ? 'Edit' : 'New'} Content Type" onClose={closeEditor}>
+		<div class="modal-content">
 			<div class="modal-header">
 				<h2>{editingTypeId ? 'Edit' : 'New'} Content Type</h2>
-				<button class="modal-close" on:click={closeEditor}>
+				<button class="modal-close" on:click={closeEditor} aria-label="Close">
 					<svg
 						width="20"
 						height="20"
@@ -685,7 +684,7 @@
 				</div>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>
