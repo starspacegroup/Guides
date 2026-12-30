@@ -30,7 +30,7 @@ describe('stats window', () => {
 		expect(parseTrafficWindow(null)).toBe(30);
 	});
 
-	it('degrades to empty lists on a database with no tables', async () => {
+	it('reports failed queries as null, never zero', async () => {
 		const broken = {
 			prepare: () => {
 				const statement = {
@@ -42,8 +42,10 @@ describe('stats window', () => {
 			}
 		} as any;
 		const summary = await loadStatsSummary(broken, 7);
-		expect(summary.totals).toEqual({ users: 0, published: 0, drafts: 0 });
-		expect(summary.traffic.daily).toEqual([]);
+		expect(summary.totals).toEqual({ users: null, published: null, drafts: null });
+		expect(summary.traffic.daily).toBeNull();
+		expect(summary.traffic.referrers).toBeNull();
+		expect(summary.traffic.audience.devices).toBeNull();
 		expect(summary.traffic.classes).toBeNull();
 		expect(summary.usage).toBeNull();
 	});
