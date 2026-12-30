@@ -36,7 +36,12 @@ bun run check              # types
 bun run test:coverage      # tests, 95% floor
 bun run validate:contrast  # theme colours
 bun run build              # production build
+bun run test:e2e           # browser tests (uses the local database and port 4255)
+bun run shots              # screenshots at two widths and both themes; needs port 4255 free
+bun run check:dafny        # proofs; needs Dafny 4.11 (only CI needs it if you left dafny/ alone)
 ```
+
+The browser commands need `bunx playwright install chromium` once.
 
 ## Send it
 

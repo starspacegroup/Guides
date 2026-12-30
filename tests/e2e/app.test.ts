@@ -19,7 +19,7 @@ test.describe('Homepage', () => {
 		await waitForAppHydration(page);
 
 		// Open command palette
-		const commandPaletteBtn = page.locator('button[aria-label="Open command palette"]');
+		const commandPaletteBtn = page.getByRole('button', { name: 'Open command palette' });
 		await commandPaletteBtn.click();
 
 		// Wait for command palette dialog to appear
@@ -27,11 +27,11 @@ test.describe('Homepage', () => {
 		await expect(palette).toBeVisible();
 
 		// Search for a stable built-in command
-		const searchInput = palette.getByRole('textbox');
+		const searchInput = palette.getByRole('combobox', { name: 'Search commands' });
 		await searchInput.fill('sign in');
 
 		// Click on the built-in sign in command (scoped to palette)
-		const signInCommand = palette.getByRole('button', { name: /sign in/i }).first();
+		const signInCommand = palette.getByRole('option', { name: /sign in/i }).first();
 		await expect(signInCommand).toBeVisible();
 		await signInCommand.click();
 
@@ -42,7 +42,7 @@ test.describe('Homepage', () => {
 		await page.goto('/');
 		await waitForAppHydration(page);
 
-		const commandPaletteBtn = page.locator('button[aria-label="Open command palette"]');
+		const commandPaletteBtn = page.getByRole('button', { name: 'Open command palette' });
 		await expect(commandPaletteBtn).toBeVisible();
 
 		// Use Ctrl+K keyboard shortcut to open command palette
@@ -65,7 +65,7 @@ test.describe('Theme System', () => {
 		});
 
 		// Find theme switcher button
-		const themeSwitcher = page.locator('button[aria-label*="theme" i]').first();
+		const themeSwitcher = page.getByRole('button', { name: /theme/i }).first();
 		await expect(themeSwitcher).toBeVisible();
 
 		const initialTheme = await page.locator('html').getAttribute('data-theme');
@@ -92,7 +92,7 @@ test.describe('Theme System', () => {
 			timeout: 10000
 		});
 
-		const themeSwitcher = page.locator('button[aria-label*="theme" i]').first();
+		const themeSwitcher = page.getByRole('button', { name: /theme/i }).first();
 		await expect(themeSwitcher).toBeVisible();
 
 		const initialTheme = await page.locator('html').getAttribute('data-theme');

@@ -30,6 +30,7 @@ bun run test:e2e             # playwright test (starts/reuses dev server on 4255
 bun run test:e2e:ui          # playwright UI mode
 bun run test:e2e:headed      # playwright headed
 bun run test:all             # unit + e2e
+bun run shots                # build, then screenshot main screens (390/1440, light/dark); fails on errors or sideways scroll
 
 # Single test file:
 bunx vitest run tests/unit/cms-service.test.ts
@@ -42,6 +43,7 @@ Validation and database:
 bun run validate:contrast    # WCAG contrast check of theme variables (scripts/validate-theme-contrast.cjs)
 bun run validate:all         # check + test + validate:contrast
 bun run db:migrate:local     # apply pending D1 migrations locally (always run this first)
+bun run check:dafny          # verify dafny/ and compare with the committed JS (dafny 4.11.0)
 bun run db:migrate           # apply pending migrations to remote/production D1 (guides-db)
 bun run db:migrate:list      # show applied/pending migration status
 bun run db:migrate:preview   # apply pending migrations to the preview D1 (guides-db-preview)
@@ -91,7 +93,7 @@ Custom cookie-session auth, not a framework flow (`@auth/sveltekit` is installed
 
 ### Testing layout
 
-Vitest (happy-dom, globals, setup in `tests/setup.ts`) picks up `src/**/*.test.ts` and `tests/**` except `tests/e2e/`, which is Playwright-only. Unit tests live in `tests/unit/` and alongside sources; fixtures in `tests/fixtures/`. Playwright boots (or reuses) the dev server on 4255.
+Vitest (happy-dom, globals, setup in `tests/setup.ts`) picks up `src/**/*.test.ts` and `tests/**` except `tests/e2e/`, which is Playwright-only. Unit tests live in `tests/unit/` and alongside sources; fixtures in `tests/fixtures/`. Playwright boots (or reuses) the dev server on 4255. Component tests run Svelte's client build (`resolve.conditions` under Vitest), so `onMount` runs; find controls by role and name. `scripts/shots.mjs` serves the build with `wrangler pages dev` and a throwaway D1, and needs port 4255 free.
 
 ## Related projects
 

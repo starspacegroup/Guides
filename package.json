@@ -22,6 +22,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "test:all": "bun run test && bun run test:e2e",
+    "shots": "bun run build && node scripts/shots.mjs",
     "validate:contrast": "bun scripts/validate-theme-contrast.cjs",
     "validate:all": "bun run check && bun run test && bun run validate:contrast",
     "db:migrate": "wrangler d1 migrations apply guides-db --remote",

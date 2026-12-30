@@ -13,6 +13,9 @@ concurrency:
 env:
   # The first 22.x that has node:sqlite without a flag, which the D1 tests need.
   NODE_VERSION: '22.13.0'
+  # The release the committed src/lib/server/generated/ files were built with.
+  DAFNY_VERSION: '4.11.0'
+  DAFNY_SHA256: a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179
 
 jobs:
   test:
@@ -47,6 +50,17 @@ jobs:
           # On a push, origin/main is already the new commit, so compare with the old one.
           MIGRATIONS_BASE: ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
 
+      - name: Install Dafny
+        run: |
+          zip="$RUNNER_TEMP/dafny.zip"
+          curl -fsSL -o "$zip" "https://github.com/dafny-lang/dafny/releases/download/v${DAFNY_VERSION}/dafny-${DAFNY_VERSION}-x64-ubuntu-22.04.zip"
+          echo "${DAFNY_SHA256}  $zip" | sha256sum --check
+          unzip -q "$zip" -d "$HOME/.local/share"
+          echo "$HOME/.local/share/dafny" >> "$GITHUB_PATH"
+
+      - name: Verify the Dafny proofs
+        run: bun run check:dafny
+
       - name: Type check
         run: bun run check
 
@@ -58,5 +72,49 @@ jobs:
 
       - name: Build
         run: bun run build
+
+  browser:
+    name: End-to-end tests and screenshots
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      # The dev server reads the local D1; an empty one has no guides to show.
+      - name: Migrate the local database
+        run: bun run db:migrate:local
+        env:
+          CI: '1'
+
+      - name: End-to-end tests
+        run: bun run test:e2e
+
+      - name: Screenshots at both widths and themes
+        run: bun run shots
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: .llm-outputs/shots/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   # Deployment is handled by Cloudflare Pages Git integration.
