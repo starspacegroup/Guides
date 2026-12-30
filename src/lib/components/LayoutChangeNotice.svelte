@@ -36,7 +36,7 @@
 {#if change}
 	<aside class="layout-notice" aria-label="A layout change is available">
 		<details>
-			<summary>New layout available</summary>
+			<summary>New layout</summary>
 			<div class="panel">
 				<p>{change.after}</p>
 				<div>
@@ -54,11 +54,11 @@
 {/if}
 
 <style>
-	/* Between the logo and the command palette button. */
+	/* Right of the command palette button, which has room from 1025px up. */
 	.layout-notice {
 		position: fixed;
 		top: 10px;
-		right: calc(50% + 5rem);
+		left: calc(50% + 5rem);
 		z-index: 60;
 		font-size: 0.875rem;
 	}
@@ -77,12 +77,14 @@
 	}
 
 	.panel {
-		position: absolute;
-		top: 3.25rem;
-		right: 0;
+		/* Against the window, so no window width can push it off the screen. */
+		position: fixed;
+		top: 72px;
+		right: 1rem;
 		display: grid;
 		gap: 0.75rem;
-		width: 24rem;
+		box-sizing: border-box;
+		width: 20rem;
 		padding: 0.75rem 1rem;
 		border: 1px solid var(--color-border);
 		border-radius: 0.5rem;

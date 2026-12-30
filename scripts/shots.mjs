@@ -189,7 +189,8 @@ async function capture(browser, session) {
 		}
 	}
 	// Before anyone answers, the question must cover no control.
-	for (const width of WIDTHS.filter((value) => value > 1024)) {
+	// The narrowest desktops are the tight ones.
+	for (const width of [1025, 1100, 1280, ...WIDTHS.filter((value) => value > 1024)]) {
 		const context = await browser.newContext({ viewport: { width, height: 900 } });
 		await context.addCookies([{ name: 'session', value: session, url: BASE }]);
 		const page = await context.newPage();
@@ -213,6 +214,11 @@ async function capture(browser, session) {
 					.map((node) => node.textContent.trim() || node.getAttribute('aria-label') || node.tagName);
 			});
 			for (const name of covered) problems.push(`${path} ${width}: the notice covers ${name}`);
+			await page.click('.layout-notice summary');
+			const panel = await page.locator('.layout-notice .panel').boundingBox();
+			if (!panel || panel.x < 0 || panel.x + panel.width > width) {
+				problems.push(`${path} ${width}: the opened notice leaves the screen`);
+			}
 		}
 		await context.close();
 	}
