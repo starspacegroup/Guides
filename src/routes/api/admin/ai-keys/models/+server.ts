@@ -134,6 +134,8 @@ interface OpenAIModelsResponse {
 	data: OpenAIModel[];
 }
 
+const OPENAI_TIMEOUT_MS = 10_000;
+
 export interface ModelWithPricing {
 	id: string;
 	pricing?: {
@@ -243,6 +245,7 @@ export const GET: RequestHandler = async ({ platform, locals, url }) => {
 	try {
 		// Fetch models from OpenAI API
 		const response = await fetch('https://api.openai.com/v1/models', {
+			signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
 			headers: {
 				Authorization: `Bearer ${apiKey}`
 			}

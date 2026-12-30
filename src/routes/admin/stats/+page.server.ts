@@ -17,10 +17,22 @@ export const load: PageServerLoad = async ({ locals, platform, url }) => {
 	const cutoff = utcDay(new Date(Date.now() - STATS_RETENTION_DAYS * 86_400_000));
 	await pruneViewStats(db, cutoff).catch(() => null);
 
+	let token = null;
+	let tokenUnavailable = false;
+	if (user.isOwner) {
+		try {
+			token = await readStatsTokenMeta(platform?.env?.KV);
+		} catch (err) {
+			console.error('Failed to read stats token from KV:', err);
+			tokenUnavailable = true;
+		}
+	}
+
 	return {
 		windows: [...TRAFFIC_WINDOWS],
 		summary: await loadStatsSummary(db, parseTrafficWindow(url.searchParams.get('window'))),
 		isOwner: user.isOwner,
-		token: user.isOwner ? await readStatsTokenMeta(platform?.env?.KV) : null
+		token,
+		tokenUnavailable
 	};
 };

@@ -3,6 +3,7 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import { createSessionToken, hashSessionToken } from './session';
+import { deleteInBatches } from '$lib/server/bounded-delete';
 
 export interface User {
 	id: string;
@@ -107,6 +108,6 @@ export async function deleteSession(db: D1Database, sessionId: string): Promise<
  * Clean up expired sessions
  */
 export async function cleanupExpiredSessions(db: D1Database): Promise<void> {
-	const stmt = db.prepare("DELETE FROM sessions WHERE datetime(expires_at) < datetime('now')");
-	await stmt.run();
+	// Bounded: a long backlog drains over several runs and never spends the day's D1 writes.
+	await deleteInBatches(db, { table: 'sessions', where: "datetime(expires_at) < datetime('now')" });
 }

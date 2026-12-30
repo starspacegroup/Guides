@@ -14,21 +14,16 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 		throw redirect(302, '/auth/login');
 	}
 
-	console.log('[Profile] Loading for user:', locals.user.id, 'login:', locals.user.login);
-
 	// Fetch connected accounts from database
 	let connectedAccounts: OAuthAccount[] = [];
 
 	if (platform?.env?.DB) {
-		console.log('[Profile] DB available, fetching oauth_accounts');
 		try {
 			const result = await platform.env.DB.prepare(
 				'SELECT provider, provider_account_id, created_at FROM oauth_accounts WHERE user_id = ?'
 			)
 				.bind(locals.user.id)
 				.all<OAuthAccount>();
-
-			console.log('[Profile] oauth_accounts query result:', JSON.stringify(result));
 
 			if (result.results) {
 				connectedAccounts = result.results;
@@ -37,12 +32,6 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 			// Migration fix: If user has github_login but no GitHub oauth_account, create one
 			// This handles users created before oauth_accounts was fully implemented
 			const hasGitHubConnection = connectedAccounts.some((acc) => acc.provider === 'github');
-			console.log(
-				'[Profile] hasGitHubConnection:',
-				hasGitHubConnection,
-				'user.login:',
-				locals.user.login
-			);
 
 			if (!hasGitHubConnection && locals.user.login) {
 				// Check if the user has a github_login in the database
@@ -52,10 +41,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 					.bind(locals.user.id)
 					.first<{ github_login: string | null }>();
 
-				console.log('[Profile] User record from DB:', JSON.stringify(userRecord));
-
 				if (userRecord?.github_login) {
-					console.log('[Profile] Creating missing oauth_accounts record for GitHub');
 					// Create the missing oauth_accounts record
 					// User ID is used as provider_account_id for GitHub users (their GitHub numeric ID)
 					await platform.env.DB.prepare(
@@ -71,7 +57,6 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 						provider_account_id: locals.user.id,
 						created_at: new Date().toISOString()
 					});
-					console.log('[Profile] Created oauth_accounts record successfully');
 				}
 			}
 		} catch (err) {
@@ -82,8 +67,6 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 		// In production, DB should always be available
 		console.warn('[Profile] Database not available for fetching connected accounts');
 	}
-
-	console.log('[Profile] Returning connectedAccounts:', JSON.stringify(connectedAccounts));
 
 	return {
 		user: locals.user,

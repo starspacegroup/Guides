@@ -48,20 +48,15 @@ export async function hashStatsToken(token: string): Promise<string> {
 	return hashSessionToken(token);
 }
 
-/** Read the stored record. Fails soft like the analytics config read: a
- *  missing binding, an unreachable KV, or a malformed value means "no token". */
+/** Read the stored record. A missing binding or a malformed value means "no token". A KV
+ *  failure is thrown: an owner told there is no token would create one and cut off the reader
+ *  that holds the real one. */
 async function readStoredToken(
 	kv: KVNamespace | undefined | null
 ): Promise<StoredStatsToken | null> {
 	if (!kv) return null;
 
-	let raw: string | null;
-	try {
-		raw = await kv.get(STATS_TOKEN_KEY);
-	} catch (err) {
-		console.error('Failed to read stats token from KV:', err);
-		return null;
-	}
+	const raw = await kv.get(STATS_TOKEN_KEY);
 	if (!raw) return null;
 
 	let parsed: unknown;
@@ -119,7 +114,7 @@ export function bearerToken(authorization: string | null | undefined): string | 
 	return match ? match[1] : null;
 }
 
-export type StatsTokenVerdict = 'ok' | 'missing' | 'invalid';
+export type StatsTokenVerdict = 'ok' | 'missing' | 'invalid' | 'unavailable';
 
 /**
  * Check an Authorization header against the issued token.
@@ -127,13 +122,19 @@ export type StatsTokenVerdict = 'ok' | 'missing' | 'invalid';
  * `missing` means this site has never issued one (or it was revoked) — the
  * caller can say so, because it is the fix the operator needs. `invalid`
  * covers an absent header, a malformed one, and a wrong token alike; nothing
- * in the answer says which.
+ * in the answer says which. `unavailable` means KV could not be read.
  */
 export async function verifyStatsToken(
 	kv: KVNamespace | undefined | null,
 	authorization: string | null | undefined
 ): Promise<StatsTokenVerdict> {
-	const stored = await readStoredToken(kv);
+	let stored: StoredStatsToken | null;
+	try {
+		stored = await readStoredToken(kv);
+	} catch (err) {
+		console.error('Failed to read stats token from KV:', err);
+		return 'unavailable';
+	}
 	if (!stored) return 'missing';
 
 	const presented = bearerToken(authorization);

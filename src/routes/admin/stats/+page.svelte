@@ -159,6 +159,9 @@
 		<p class="hint">
 			Lets an external dashboard read these numbers at <code>/api/stats/summary</code>.
 		</p>
+		{#if data.tokenUnavailable}
+			<p role="alert">The token could not be read. Reload to try again.</p>
+		{/if}
 		{#if data.token}
 			<p>Active token starts with <code>{data.token.prefix}</code>.</p>
 		{/if}
@@ -168,9 +171,11 @@
 		{#if tokenError}
 			<p role="alert"><SaveError message={tokenError} /></p>
 		{/if}
-		<button type="button" on:click={() => manageToken('POST')}>
-			{data.token ? 'Replace token' : 'Create token'}
-		</button>
+		{#if !data.tokenUnavailable}
+			<button type="button" on:click={() => manageToken('POST')}>
+				{data.token ? 'Replace token' : 'Create token'}
+			</button>
+		{/if}
 		{#if data.token}
 			<button type="button" on:click={() => manageToken('DELETE')}>Revoke</button>
 		{/if}

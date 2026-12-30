@@ -104,16 +104,18 @@ describe('readStatsTokenMeta', () => {
 		).toBeNull();
 	});
 
-	it('fails soft when KV throws', async () => {
-		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+	// "KV is down" and "no token was issued" call for different actions: an owner who is shown
+	// "no token" creates one, and that silently cuts off the dashboard holding the real one.
+	it('does not read a KV failure as "no token issued"', async () => {
 		const kv = {
 			get: vi.fn(async () => {
 				throw new Error('kv down');
 			})
 		};
-		expect(await readStatsTokenMeta(kv as never)).toBeNull();
-		expect(consoleError).toHaveBeenCalled();
-		consoleError.mockRestore();
+		await expect(readStatsTokenMeta(kv as never)).rejects.toThrow('kv down');
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		expect(await verifyStatsToken(kv as never, 'Bearer nks_abc')).toBe('unavailable');
+		vi.restoreAllMocks();
 	});
 });
 

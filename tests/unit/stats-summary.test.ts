@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadStatsSummary, parseTrafficWindow } from '../../src/lib/server/stats-summary';
 import { issueStatsToken } from '../../src/lib/server/stats-token';
 import { recordPageView, utcDay } from '../../src/lib/utils/page-views';
@@ -86,5 +86,34 @@ describe.skipIf(!sqliteAvailable)('stats from a real database', () => {
 		expect((await run({ isAdmin: true })).token).toBeNull();
 		await expect(run({})).rejects.toMatchObject({ status: 403 });
 		await expect(run({ isAdmin: true }, null)).rejects.toMatchObject({ status: 503 });
+	});
+
+	it('says the token could not be read when KV fails, on the page and on the API', async () => {
+		const DB = createSqliteD1();
+		const KV = {
+			get: async () => {
+				throw new Error('kv down');
+			}
+		};
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const page = (await statsPage({
+			locals: { user: { isOwner: true } },
+			platform: { env: { DB, KV } },
+			url: new URL('https://x.test/admin/stats')
+		} as any)) as any;
+		expect(page).toMatchObject({ token: null, tokenUnavailable: true });
+		await expect(
+			GET({
+				request: new Request('https://x.test/api/stats/summary', {
+					headers: { authorization: 'Bearer nks_abc' }
+				}),
+				platform: { env: { DB, KV } },
+				url: new URL('https://x.test/api/stats/summary')
+			} as any)
+		).rejects.toMatchObject({
+			status: 503,
+			body: { message: 'The stats token could not be read. Try again.' }
+		});
+		vi.restoreAllMocks();
 	});
 });

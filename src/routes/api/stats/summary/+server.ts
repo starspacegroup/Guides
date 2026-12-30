@@ -15,6 +15,7 @@ export const GET: RequestHandler = async ({ request, url, platform }) => {
 	if (!kv || !db) throw error(503, 'Stats are not available on this deployment');
 
 	const verdict = await verifyStatsToken(kv, request.headers.get('authorization'));
+	if (verdict === 'unavailable') throw error(503, 'The stats token could not be read. Try again.');
 	if (verdict === 'missing') {
 		throw error(503, 'This site has not issued a stats token. Issue one at /admin/stats.');
 	}
