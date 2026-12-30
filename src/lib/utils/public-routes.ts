@@ -23,6 +23,8 @@ export const EXCLUDED_AREAS: ReadonlyArray<{ path: string; disallow: string | nu
 	{ path: '/chat', disallow: null },
 	{ path: '/profile', disallow: '/profile' },
 	{ path: '/reset', disallow: '/reset' },
+	// A visitor's own preferences; nothing to index.
+	{ path: '/settings', disallow: null },
 	{ path: '/setup', disallow: '/setup' }
 ];
 

@@ -1,10 +1,21 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
+	import Dialog from '$lib/components/Dialog.svelte';
 	import type { PageData } from './$types';
 
 	export let data: PageData;
 
 	let users = data.users || [];
 	let piiRevealed = data.piiRevealed || false;
+	let actionError = '';
+	// Only the answer to the newest search is shown.
+	let searchRequest = 0;
+	$: showLoaded(data);
+
+	function showLoaded(loaded: PageData) {
+		users = loaded.users || [];
+		piiRevealed = loaded.piiRevealed || false;
+	}
 	let searchQuery = '';
 	let searchResults: any[] = [];
 	let searchError = '';
@@ -21,7 +32,9 @@
 			clearTimeout(searchTimeout);
 		}
 
+		const request = ++searchRequest;
 		if (searchQuery.length < 2) {
+			isSearching = false;
 			searchResults = [];
 			return;
 		}
@@ -35,17 +48,19 @@
 				);
 				if (response.ok) {
 					const data = await response.json();
-					searchResults = data.users || [];
+					if (request === searchRequest) searchResults = data.users || [];
 				} else {
 					const body = await response.json().catch(() => null);
-					searchResults = [];
-					searchError = body?.message || 'The search failed. Try again.';
+					if (request === searchRequest) {
+						searchResults = [];
+						searchError = body?.message || 'The search failed. Try again.';
+					}
 				}
 			} catch (error) {
 				console.error('Search failed:', error);
 				searchError = 'The search did not reach the server. Try again.';
 			} finally {
-				isSearching = false;
+				if (request === searchRequest) isSearching = false;
 			}
 		}, 300);
 	}
@@ -86,7 +101,9 @@
 				})
 			});
 
-			if (response.ok) {
+			if (response.status === 401) {
+				errors.general = SIGNED_OUT;
+			} else if (response.ok) {
 				const result = await response.json();
 				// Reload users
 				const usersResponse = await fetch('/api/admin/users');
@@ -127,6 +144,10 @@
 					users = usersData.users || [];
 				}
 			} else {
+				if (response.status === 401) {
+					actionError = SIGNED_OUT;
+					return;
+				}
 				const errorData = await response.json();
 				alert(errorData.message || 'Failed to update user');
 			}
@@ -154,6 +175,10 @@
 					users = usersData.users || [];
 				}
 			} else {
+				if (response.status === 401) {
+					actionError = SIGNED_OUT;
+					return;
+				}
 				const errorData = await response.json();
 				alert(errorData.message || 'Failed to delete user');
 			}
@@ -202,6 +227,10 @@
 			</button>
 		{/if}
 	</header>
+
+	{#if actionError}
+		<p class="error-banner" role="alert"><SaveError message={actionError} /></p>
+	{/if}
 
 	<div class="search-section">
 		<div class="search-box">
@@ -308,6 +337,9 @@
 											</div>
 										{/if}
 										<span>{user.name || 'Pending'}</span>
+										{#if user.id === data.user.id}
+											<small class="own-account">This is your account: its role and removal are locked.</small>
+										{/if}
 									</div>
 								</td>
 								<td>
@@ -405,12 +437,8 @@
 </div>
 
 {#if showInviteModal}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeInviteModal}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-		<div class="modal" on:click|stopPropagation role="dialog" aria-modal="true">
+	<Dialog label="Invite GitHub User" onClose={closeInviteModal}>
+		<div class="modal">
 			<div class="modal-header">
 				<h2>Invite GitHub User</h2>
 				<button aria-label="Close" class="btn-close" on:click={closeInviteModal}>
@@ -460,7 +488,7 @@
 				</div>
 
 				{#if errors.general}
-					<div class="error-banner">{errors.general}</div>
+					<div class="error-banner" role="alert"><SaveError message={errors.general} /></div>
 				{/if}
 			</div>
 
@@ -469,10 +497,15 @@
 				<button class="btn btn-primary" on:click={inviteUser}>Send Invite</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>
+	.own-account {
+		display: block;
+		color: var(--color-text-secondary);
+	}
+
 	.users-page {
 		padding: var(--spacing-xl);
 		max-width: 1400px;
@@ -762,11 +795,11 @@
 	}
 
 	.btn-danger {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	.btn-danger:hover {
-		background: rgba(220, 53, 69, 0.1);
+		background: var(--color-error-soft);
 	}
 
 	.btn-icon:disabled,
@@ -776,16 +809,6 @@
 		pointer-events: none;
 	}
 
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-		padding: var(--spacing-lg);
-	}
 
 	.modal {
 		background: var(--color-surface);
@@ -872,22 +895,22 @@
 	}
 
 	.form-group input.error {
-		border-color: var(--color-danger, #dc3545);
+		border-color: var(--color-error);
 	}
 
 	.error-message {
 		display: block;
 		margin-top: var(--spacing-xs);
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 		font-size: 0.875rem;
 	}
 
 	.error-banner {
 		padding: var(--spacing-md);
-		background: rgba(220, 53, 69, 0.1);
-		border: 1px solid var(--color-danger, #dc3545);
+		background: var(--color-error-soft);
+		border: 1px solid var(--color-error);
 		border-radius: var(--radius-md);
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 		margin-bottom: var(--spacing-lg);
 	}
 

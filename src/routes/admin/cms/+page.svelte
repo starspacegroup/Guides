@@ -6,6 +6,8 @@
   System content types (from registry) can be edited but not deleted.
 -->
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
+	import Dialog from '$lib/components/Dialog.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
 
@@ -281,7 +283,10 @@
 
 			if (!response.ok) {
 				const err = await response.json().catch(() => null);
-				errorMessage = err?.message || `Failed to save content type (${response.status})`;
+				errorMessage =
+					response.status === 401
+						? SIGNED_OUT
+						: err?.message || `Failed to save content type (${response.status})`;
 				return;
 			}
 
@@ -312,7 +317,10 @@
 
 			if (!response.ok) {
 				const err = await response.json().catch(() => null);
-				errorMessage = err?.message || `Failed to delete content type (${response.status})`;
+				errorMessage =
+					response.status === 401
+						? SIGNED_OUT
+						: err?.message || `Failed to delete content type (${response.status})`;
 				return;
 			}
 
@@ -443,13 +451,11 @@
 
 <!-- ─── Content Type Editor Modal ─────────────────────────────────────────── -->
 {#if showEditor}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeEditor}>
-		<div class="modal-content" on:click|stopPropagation>
+	<Dialog label="{editingTypeId ? 'Edit' : 'New'} Content Type" onClose={closeEditor}>
+		<div class="modal-content">
 			<div class="modal-header">
 				<h2>{editingTypeId ? 'Edit' : 'New'} Content Type</h2>
-				<button class="modal-close" on:click={closeEditor}>
+				<button class="modal-close" on:click={closeEditor} aria-label="Close">
 					<svg
 						width="20"
 						height="20"
@@ -465,7 +471,7 @@
 			</div>
 
 			{#if errorMessage}
-				<div class="editor-error">{errorMessage}</div>
+				<div class="editor-error" role="alert"><SaveError message={errorMessage} /></div>
 			{/if}
 
 			<div class="modal-body">
@@ -659,6 +665,13 @@
 				</section>
 			</div>
 
+			{#if !typeName.trim()}
+				<p class="form-hint">Enter a name to save.</p>
+			{/if}
+			{#if editingIsSystem}
+				<p class="form-hint">This is a system type, so its slug is fixed.</p>
+			{/if}
+
 			<div class="modal-footer">
 				{#if editingTypeId && !editingIsSystem}
 					{#if showDeleteConfirm}
@@ -685,7 +698,7 @@
 				</div>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>
@@ -749,7 +762,7 @@
 
 	.cms-type-card:hover {
 		border-color: var(--color-primary);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+		box-shadow: 0 2px 8px color-mix(in srgb, var(--color-overlay) 12%, transparent);
 	}
 
 	.cms-type-card-link {
@@ -894,8 +907,8 @@
 		align-items: center;
 		padding: var(--spacing-xs) var(--spacing-sm);
 		background: none;
-		color: var(--color-error, #dc2626);
-		border: 1px solid var(--color-error, #dc2626);
+		color: var(--color-error-text);
+		border: 1px solid var(--color-error);
 		border-radius: var(--radius-md);
 		font-size: 0.8125rem;
 		cursor: pointer;
@@ -903,7 +916,7 @@
 	}
 
 	.btn-danger-outline:hover {
-		background: var(--color-error, #dc2626);
+		background: var(--color-error);
 		color: var(--color-background);
 	}
 
@@ -911,7 +924,7 @@
 		display: inline-flex;
 		align-items: center;
 		padding: var(--spacing-xs) var(--spacing-sm);
-		background: var(--color-error, #dc2626);
+		background: var(--color-error);
 		color: var(--color-background);
 		border: none;
 		border-radius: var(--radius-md);
@@ -946,22 +959,11 @@
 	}
 
 	.btn-icon-danger:hover:not(:disabled) {
-		color: var(--color-error, #dc2626);
-		border-color: var(--color-error, #dc2626);
+		color: var(--color-error-text);
+		border-color: var(--color-error);
 	}
 
 	/* ─── Modal ─────────────────────────────────────────────────────────────── */
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: flex-start;
-		justify-content: center;
-		padding: var(--spacing-xl);
-		overflow-y: auto;
-		z-index: 1000;
-	}
 
 	.modal-content {
 		background: var(--color-background);
@@ -1051,7 +1053,7 @@
 	.editor-error {
 		margin: var(--spacing-md) var(--spacing-lg) 0;
 		padding: var(--spacing-sm) var(--spacing-md);
-		background: var(--color-error, #dc2626);
+		background: var(--color-error);
 		color: var(--color-background);
 		border-radius: var(--radius-md);
 		font-size: 0.875rem;
@@ -1060,7 +1062,7 @@
 	/* ─── Form Fields ───────────────────────────────────────────────────────── */
 	.form-grid {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--spacing-md);
 	}
 
@@ -1108,7 +1110,7 @@
 	}
 
 	.required {
-		color: var(--color-error, #dc2626) !important;
+		color: var(--color-error-text) !important;
 	}
 
 	/* ─── Settings ──────────────────────────────────────────────────────────── */
@@ -1232,7 +1234,7 @@
 		align-items: center;
 		gap: var(--spacing-sm);
 		font-size: 0.8125rem;
-		color: var(--color-error, #dc2626);
+		color: var(--color-error-text);
 	}
 
 	/* ─── Responsive ────────────────────────────────────────────────────────── */
@@ -1242,12 +1244,9 @@
 		}
 
 		.form-grid {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 
-		.modal-overlay {
-			padding: var(--spacing-sm);
-		}
 
 		.modal-content {
 			margin: var(--spacing-sm) 0;

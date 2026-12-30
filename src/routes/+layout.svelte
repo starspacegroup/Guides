@@ -66,6 +66,7 @@
 		bind:show={$showCommandPalette}
 		hasAIProviders={data.hasAIProviders}
 		guideCollections={data.guideCollections}
+		user={data.user}
 	/>
 </div>
 
@@ -74,6 +75,7 @@
 		display: flex;
 		flex-direction: column;
 		min-height: 100vh;
+		min-height: 100svh;
 	}
 
 	main {

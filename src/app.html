@@ -3,20 +3,22 @@
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<script>
 			// Prevent FOUC by setting theme immediately
 			(function () {
-				var stored = localStorage.getItem('theme-preference');
-				var theme = 'light';
+				var stored = null;
+				try {
+					stored = localStorage.getItem('theme-preference');
+				} catch (_) {
+					// Storage is blocked: follow the system.
+				}
 
+				var theme = 'light';
 				if (stored === 'light' || stored === 'dark') {
 					theme = stored;
-				} else if (stored === 'system' || !stored) {
-					// Use system preference
-					if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-						theme = 'dark';
-					}
+				} else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+					theme = 'dark';
 				}
 
 				document.documentElement.setAttribute('data-theme', theme);

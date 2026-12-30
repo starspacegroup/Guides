@@ -176,9 +176,9 @@
 		color: var(--color-text-secondary);
 	}
 	.ok {
-		color: var(--color-success);
+		color: var(--color-success-text);
 	}
 	.error {
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 </style>

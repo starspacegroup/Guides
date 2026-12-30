@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import { goto } from '$app/navigation';
 
 	import RichTextEditor from '$lib/components/RichTextEditor.svelte';
@@ -127,6 +128,10 @@
 				body: JSON.stringify(body)
 			});
 
+			if (response.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!response.ok) {
 				const errorData = await response.json();
 				errors.general = errorData.message || `Failed to ${isCreateMode ? 'create' : 'update'} item`;
@@ -165,7 +170,7 @@
 	</header>
 
 	{#if errors.general}
-		<div class="error-banner">{errors.general}</div>
+		<div class="error-banner" role="alert"><SaveError message={errors.general} /></div>
 	{/if}
 
 	<section class="editor-app__meta-strip" aria-label="Publishing controls">
@@ -334,6 +339,7 @@
 		display: grid;
 		gap: var(--spacing-md);
 		min-height: 100vh;
+		min-height: 100svh;
 		width: 100%;
 		padding: var(--spacing-lg) var(--spacing-2xl) var(--spacing-2xl);
 		background:
@@ -449,6 +455,7 @@
 	.editor-app__main {
 		grid-template-rows: auto minmax(0, 1fr);
 		min-height: calc(100vh - 16rem);
+		min-height: calc(100svh - 16rem);
 	}
 
 	.editor-app__inspector {
@@ -507,7 +514,7 @@
 	}
 
 	.app-field input.error {
-		border-color: var(--color-danger, #dc3545);
+		border-color: var(--color-error);
 	}
 
 	.form-group input::placeholder,
@@ -539,7 +546,7 @@
 
 	.required,
 	.error-message {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	.error-message {
@@ -549,9 +556,9 @@
 	}
 
 	.error-banner {
-		background: color-mix(in srgb, var(--color-danger, #dc3545) 10%, var(--color-surface));
-		border: 1px solid var(--color-danger, #dc3545);
-		color: var(--color-danger, #dc3545);
+		background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+		border: 1px solid var(--color-error);
+		color: var(--color-error-text);
 		padding: var(--spacing-sm) var(--spacing-md);
 		border-radius: var(--radius-md);
 		font-size: 0.875rem;

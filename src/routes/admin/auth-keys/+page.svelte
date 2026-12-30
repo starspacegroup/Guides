@@ -1,10 +1,17 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
+	import Dialog from '$lib/components/Dialog.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
 
 	export let data: PageData;
 
 	let keys = data.keys || [];
+	$: showLoaded(data);
+
+	function showLoaded(loaded: PageData) {
+		keys = loaded.keys || [];
+	}
 	let showForm = false;
 	let editingKey: any = null;
 	let formData = {
@@ -18,6 +25,7 @@
 	let visibleKeys: Record<string, boolean> = {};
 	let showDeleteConfirm = false;
 	let deletingKeyId: string | null = null;
+	let deleteError = '';
 
 	const providers = [
 		{ value: 'github', label: 'GitHub' },
@@ -115,7 +123,8 @@
 				closeForm();
 			} else {
 				const body = await response.json().catch(() => null);
-				errors.submit = body?.message || 'Failed to save key';
+				errors.submit =
+					response.status === 401 ? SIGNED_OUT : body?.message || 'Failed to save key';
 			}
 		} catch (error) {
 			errors.submit = 'An error occurred while saving';
@@ -135,10 +144,12 @@
 	function closeDeleteConfirm() {
 		deletingKeyId = null;
 		showDeleteConfirm = false;
+		deleteError = '';
 	}
 
 	async function confirmDelete() {
 		if (!deletingKeyId) return;
+		deleteError = '';
 
 		try {
 			const response = await fetch(`/api/admin/auth-keys/${deletingKeyId}`, {
@@ -148,9 +159,16 @@
 			if (response.ok) {
 				keys = keys.filter((k: any) => k.id !== deletingKeyId);
 				closeDeleteConfirm();
+			} else {
+				const body = await response.json().catch(() => null);
+				deleteError =
+					response.status === 401
+						? SIGNED_OUT
+						: body?.message || `Failed to delete the key (${response.status})`;
 			}
 		} catch (error) {
 			console.error('Failed to delete key:', error);
+			deleteError = 'Failed to delete the key';
 		}
 	}
 
@@ -260,6 +278,9 @@
 							</button>
 						</div>
 					</div>
+					{#if key.isSetupKey}
+						<p class="locked-reason">Setup key: it cannot be edited or deleted here.</p>
+					{/if}
 					{#if key.clientId}
 						<div class="key-field">
 							<div class="label">Client ID</div>
@@ -310,12 +331,8 @@
 </div>
 
 {#if showForm}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeForm}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="modal" on:click|stopPropagation>
+	<Dialog label={editingKey ? 'Edit Key' : 'Add New Key'} onClose={closeForm}>
+		<div class="modal">
 			<div class="modal-header">
 				<h2>{editingKey ? 'Edit Key' : 'Add New Key'}</h2>
 				<button class="btn-close" on:click={closeForm} aria-label="Close">
@@ -384,7 +401,7 @@
 				</div>
 
 				{#if errors.submit}
-					<div class="error-message">{errors.submit}</div>
+					<div class="error-message" role="alert"><SaveError message={errors.submit} /></div>
 				{/if}
 			</div>
 			<div class="modal-footer">
@@ -392,16 +409,12 @@
 				<button class="btn btn-primary" on:click={saveKey}>Save Key</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 {#if showDeleteConfirm}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeDeleteConfirm}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="modal modal-sm" on:click|stopPropagation>
+	<Dialog label="Confirm Deletion" onClose={closeDeleteConfirm} closeOnBackdrop>
+		<div class="modal modal-sm">
 			<div class="modal-header">
 				<h2>Confirm Deletion</h2>
 			</div>
@@ -409,16 +422,24 @@
 				<p>
 					Are you sure you want to delete this authentication key? This action cannot be undone.
 				</p>
+				{#if deleteError}
+					<p class="error-message" role="alert"><SaveError message={deleteError} /></p>
+				{/if}
 			</div>
 			<div class="modal-footer">
 				<button class="btn btn-secondary" on:click={closeDeleteConfirm}>Cancel</button>
 				<button class="btn btn-danger" on:click={confirmDelete}>Confirm</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>
+	.locked-reason {
+		font-size: 0.875rem;
+		color: var(--color-text-secondary);
+	}
+
 	.auth-keys-page {
 		max-width: 1000px;
 	}
@@ -475,12 +496,12 @@
 	}
 
 	.btn-danger {
-		background: #ef4444;
-		color: white;
+		background: var(--color-error);
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover {
-		background: #dc2626;
+		background: var(--color-error-hover);
 	}
 
 	.btn-icon {
@@ -503,8 +524,8 @@
 	}
 
 	.btn-icon.btn-danger:hover:not(:disabled) {
-		background: #fef2f2;
-		color: #ef4444;
+		background: var(--color-error-soft);
+		color: var(--color-error-text);
 	}
 
 	.btn-icon:disabled {
@@ -651,18 +672,6 @@
 		color: var(--color-text-secondary);
 	}
 
-	.modal-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-	}
 
 	.modal {
 		background: var(--color-surface);
@@ -752,13 +761,13 @@
 	}
 
 	.form-group input.error {
-		border-color: #ef4444;
+		border-color: var(--color-error);
 	}
 
 	.error-message {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.875rem;
-		color: #ef4444;
+		color: var(--color-error-text);
 	}
 </style>

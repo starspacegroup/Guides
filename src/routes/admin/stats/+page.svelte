@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import { TRAFFIC_CLASS_LABELS } from '$lib/utils/traffic-class';
 	import type { PageData } from './$types';
 
@@ -38,7 +39,7 @@
 		tokenError = '';
 		const response = await fetch('/api/admin/settings/stats-token', { method });
 		if (!response.ok) {
-			tokenError = 'That did not work. Try again.';
+			tokenError = response.status === 401 ? SIGNED_OUT : 'That did not work. Try again.';
 			return;
 		}
 		const body = await response.json();
@@ -108,6 +109,19 @@
 			</li>
 		{/each}
 	</ol>
+	<details>
+		<summary>Daily values</summary>
+		<table>
+			<thead>
+				<tr><th scope="col">Day (UTC)</th><th scope="col" class="number">Views</th></tr>
+			</thead>
+			<tbody>
+				{#each traffic.daily as day (day.day)}
+					<tr><td>{day.day}</td><td class="number">{day.views}</td></tr>
+				{/each}
+			</tbody>
+		</table>
+	</details>
 {:else if traffic.daily}
 	<p>No views recorded yet.</p>
 {/if}
@@ -152,7 +166,7 @@
 			<p>Copy it now. It is not shown again: <code>{token}</code></p>
 		{/if}
 		{#if tokenError}
-			<p role="alert">{tokenError}</p>
+			<p role="alert"><SaveError message={tokenError} /></p>
 		{/if}
 		<button type="button" on:click={() => manageToken('POST')}>
 			{data.token ? 'Replace token' : 'Create token'}

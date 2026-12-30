@@ -4,6 +4,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import type { PublicGuideCollection } from '$lib/cms/types';
+	import { hasOpenOverlay, isMacPlatform, matchShortcut, shortcutLabel } from '$lib/stores/shortcuts';
 	import {
 		resolvedTheme,
 		systemTheme,
@@ -15,6 +16,8 @@
 	export let show = false;
 	export let hasAIProviders = false;
 	export let guideCollections: PublicGuideCollection[] = [];
+	/** The signed-in user. Commands the user cannot use are left out. */
+	export let user: { isOwner?: boolean; isAdmin?: boolean } | null = null;
 
 	let searchInput: HTMLInputElement;
 	let commandsContainer: HTMLDivElement;
@@ -22,6 +25,9 @@
 	let selectedIndex = 0;
 	let previousShow = false;
 	let previewTheme: string | null = null;
+	let opener: HTMLElement | null = null;
+	let overlayWasOpen = false;
+	const mac = isMacPlatform(browser ? navigator : undefined);
 
 	onDestroy(() => {
 		if (browser) {
@@ -52,33 +58,33 @@
 			.filter(Boolean);
 	}
 
-	function matchesCommand(command: Command, searchQuery: string) {
-		const trimmedQuery = searchQuery.trim();
+	/** 0 means no match. A higher number is a better match. */
+	function scoreCommand(command: Command, searchQuery: string): number {
+		const query = normalizeSearchValue(searchQuery);
+		if (!query) return 1;
 
-		if (!trimmedQuery) {
-			return true;
-		}
+		const label = normalizeSearchValue(command.label);
+		const extra = [command.id, command.badge ?? '', ...(command.searchTerms ?? [])];
+		if (label === query) return 100;
+		if (label.startsWith(query)) return 80;
+		if (tokenizeSearchValue(command.label).some((token) => token.startsWith(query))) return 65;
+		if (label.includes(query)) return 50;
+		if (extra.some((field) => normalizeSearchValue(field).includes(query))) return 30;
+		if (normalizeSearchValue(command.description).includes(query)) return 20;
 
-		const searchableFields = [
-			command.id,
-			command.label,
-			command.description,
-			command.badge ?? '',
-			...(command.searchTerms ?? [])
-		];
-		const normalizedQuery = normalizeSearchValue(trimmedQuery);
-		const normalizedFields = normalizeSearchValue(searchableFields.join(' '));
-
-		if (normalizedFields.includes(normalizedQuery)) {
-			return true;
-		}
-
-		const queryTokens = tokenizeSearchValue(trimmedQuery);
-		const fieldTokens = searchableFields.flatMap(tokenizeSearchValue);
-
-		return queryTokens.every((queryToken) =>
-			fieldTokens.some((fieldToken) => fieldToken.includes(queryToken))
+		const tokens = [command.label, command.description, ...extra].flatMap(tokenizeSearchValue);
+		const every = tokenizeSearchValue(searchQuery).every((wanted) =>
+			tokens.some((token) => token.includes(wanted))
 		);
+		return every ? 10 : 0;
+	}
+
+	function rankCommands(list: Command[], searchQuery: string): Command[] {
+		return list
+			.map((command) => ({ command, score: scoreCommand(command, searchQuery) }))
+			.filter((entry) => entry.score > 0)
+			.sort((a, b) => b.score - a.score)
+			.map((entry) => entry.command);
 	}
 
 	function setTheme(preference: ThemePreference) {
@@ -124,6 +130,25 @@
 		}))
 	);
 
+	const guestCommands: Command[] = [
+		{
+			id: 'login',
+			label: 'Sign In',
+			description: 'Go to login page',
+			action: () => goto('/auth/login'),
+			icon: '🔐',
+			searchTerms: ['login', 'log in', 'signin', 'sign-in']
+		},
+		{
+			id: 'signup',
+			label: 'Sign Up',
+			description: 'Create a new account',
+			action: () => goto('/auth/signup'),
+			icon: '✨',
+			searchTerms: ['register', 'signup', 'sign-up']
+		}
+	];
+
 	$: commands = [
 		{
 			id: 'home',
@@ -145,29 +170,18 @@
 			: []),
 		...collectionCommands,
 		...guideCommands,
-		{
-			id: 'admin-cms',
-			label: 'Open Admin CMS',
-			description: 'Manage sections and guide content',
-			action: () => goto('/admin/cms'),
-			icon: '🛠️'
-		},
-		{
-			id: 'login',
-			label: 'Sign In',
-			description: 'Go to login page',
-			action: () => goto('/auth/login'),
-			icon: '🔐',
-			searchTerms: ['login', 'log in', 'signin', 'sign-in']
-		},
-		{
-			id: 'signup',
-			label: 'Sign Up',
-			description: 'Create a new account',
-			action: () => goto('/auth/signup'),
-			icon: '✨',
-			searchTerms: ['register', 'signup', 'sign-up']
-		},
+		...(user?.isOwner || user?.isAdmin
+			? [
+					{
+						id: 'admin-cms',
+						label: 'Open Admin CMS',
+						description: 'Manage sections and guide content',
+						action: () => goto('/admin/cms'),
+						icon: '🛠️'
+					}
+				]
+			: []),
+		...(user ? [] : guestCommands),
 		{
 			id: 'theme-light',
 			label: 'Light Theme',
@@ -209,7 +223,15 @@
 		}
 	] as Command[];
 
-	$: filteredCommands = commands.filter((command) => matchesCommand(command, query));
+	$: filteredCommands = rankCommands(commands, query);
+	$: resultCount = filteredCommands.length;
+	$: showAskAI = resultCount === 0 && Boolean(query.trim()) && hasAIProviders;
+	$: activeId =
+		resultCount > 0
+			? `command-option-${selectedIndex}`
+			: showAskAI
+				? 'command-option-ai'
+				: undefined;
 
 	$: if (filteredCommands.length === 0 || selectedIndex >= filteredCommands.length) {
 		selectedIndex = 0;
@@ -221,51 +243,64 @@
 		query = '';
 		selectedIndex = 0;
 		if (browser) {
+			opener = document.activeElement as HTMLElement | null;
 			document.body.style.overflow = 'hidden';
 		}
 		tick().then(() => {
 			searchInput?.focus();
 		});
-	} else if (!show) {
+	} else if (!show && previousShow) {
+		// Closed by a command, a key, the backdrop or the store: clean up in one place.
 		previousShow = false;
+		endPreview();
 		if (browser) {
 			document.body.style.overflow = '';
+			if (opener?.isConnected) opener.focus();
+			opener = null;
 		}
+	}
+
+	/** Runs before anything else handles the key, so a menu that closes on Escape still counts. */
+	function noteOverlay(e: KeyboardEvent) {
+		if (!show && e.key === 'Escape') overlayWasOpen = hasOpenOverlay(document);
+	}
+
+	function moveSelection(step: number) {
+		if (resultCount === 0) return;
+		filteredCommands[selectedIndex]?.onPreviewEnd?.();
+		selectedIndex = Math.max(0, Math.min(selectedIndex + step, resultCount - 1));
+		filteredCommands[selectedIndex]?.onPreview?.();
+		tick().then(() => {
+			document
+				.getElementById(`command-option-${selectedIndex}`)
+				?.scrollIntoView?.({ block: 'nearest' });
+		});
+	}
+
+	function handleInput() {
+		endPreview();
+		selectedIndex = 0;
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
 		if (!show) {
-			if (e.key === 'Escape' && !e.defaultPrevented) {
+			if (matchShortcut(e)?.id === 'palette-escape' && !overlayWasOpen) {
 				e.preventDefault();
 				show = true;
 			}
 			return;
 		}
 
-		if (e.key === 'ArrowDown') {
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 			e.preventDefault();
-			// End preview of previous command
-			if (selectedIndex >= 0 && selectedIndex < filteredCommands.length) {
-				filteredCommands[selectedIndex].onPreviewEnd?.();
-			}
-			selectedIndex = Math.min(selectedIndex + 1, filteredCommands.length - 1);
-			// Preview new command
-			if (selectedIndex >= 0 && selectedIndex < filteredCommands.length) {
-				filteredCommands[selectedIndex].onPreview?.();
-			}
-		} else if (e.key === 'ArrowUp') {
+			moveSelection(e.key === 'ArrowDown' ? 1 : -1);
+		} else if (e.key === 'Tab') {
+			// Focus stays on the search field. The arrows move through the results.
 			e.preventDefault();
-			// End preview of previous command
-			if (selectedIndex >= 0 && selectedIndex < filteredCommands.length) {
-				filteredCommands[selectedIndex].onPreviewEnd?.();
-			}
-			selectedIndex = Math.max(selectedIndex - 1, 0);
-			// Preview new command
-			if (selectedIndex >= 0 && selectedIndex < filteredCommands.length) {
-				filteredCommands[selectedIndex].onPreview?.();
-			}
+			searchInput?.focus();
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
+			if (e.repeat) return;
 			if (filteredCommands.length > 0) {
 				executeCommand(filteredCommands[selectedIndex]);
 			} else if (hasAIProviders) {
@@ -273,7 +308,12 @@
 			}
 		} else if (e.key === 'Escape') {
 			e.preventDefault();
-			closeCommandPalette();
+			if (query) {
+				query = '';
+				handleInput();
+			} else {
+				closeCommandPalette();
+			}
 		}
 	}
 
@@ -294,7 +334,6 @@
 
 	function handleBackdropClick(e: MouseEvent) {
 		if (e.target === e.currentTarget) {
-			endPreview();
 			show = false;
 		}
 	}
@@ -307,12 +346,11 @@
 	}
 
 	function closeCommandPalette() {
-		endPreview();
 		show = false;
 	}
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window on:keydown|capture={noteOverlay} on:keydown={handleKeydown} />
 
 {#if show}
 	<div
@@ -320,14 +358,14 @@
 		on:click={handleBackdropClick}
 		on:wheel|nonpassive={handleBackdropWheel}
 		role="presentation"
-		on:keydown={(e) => {
-			if (e.key === 'Escape') {
-				e.preventDefault();
-				closeCommandPalette();
-			}
-		}}
 	>
-		<div class="palette" role="dialog" aria-label="Command palette">
+		<div
+			class="palette"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Command palette"
+			data-command-palette
+		>
 			<div class="search-box">
 				<svg
 					class="search-icon"
@@ -344,15 +382,36 @@
 				<input
 					bind:this={searchInput}
 					bind:value={query}
+					on:input={handleInput}
 					type="text"
+					role="combobox"
+					aria-label="Search commands"
+					aria-autocomplete="list"
+					aria-expanded="true"
+					aria-controls="command-listbox"
+					aria-activedescendant={activeId}
+					autocomplete="off"
 					placeholder={hasAIProviders ? 'Search commands or ask AI anything...' : 'Search/Commands'}
 					class="search-input"
 				/>
 			</div>
 
-			<div class="commands" bind:this={commandsContainer}>
+			<p class="sr-only" role="status">{resultCount} {resultCount === 1 ? 'result' : 'results'}</p>
+
+			<div
+				class="commands"
+				id="command-listbox"
+				role="listbox"
+				aria-label="Commands"
+				bind:this={commandsContainer}
+			>
 				{#each filteredCommands as command, i}
 					<button
+						type="button"
+						id="command-option-{i}"
+						role="option"
+						aria-selected={i === selectedIndex}
+						tabindex="-1"
 						class="command"
 						class:selected={i === selectedIndex}
 						on:click={() => executeCommand(command)}
@@ -379,8 +438,17 @@
 						</div>
 					</button>
 				{:else}
-					{#if query.trim() && hasAIProviders}
-						<button class="command ai-chat-fallback" on:click={sendToAIChat}>
+					{#if showAskAI}
+						<p class="no-results" role="presentation">No matches for “{query.trim()}”</p>
+						<button
+							type="button"
+							id="command-option-ai"
+							role="option"
+							aria-selected="true"
+							tabindex="-1"
+							class="command ai-chat-fallback"
+							on:click={sendToAIChat}
+						>
 							<span class="command-icon">🤖</span>
 							<div class="command-info">
 								<div class="command-label">Ask AI: "{query.trim()}"</div>
@@ -388,21 +456,17 @@
 							</div>
 						</button>
 					{:else}
-						<div class="no-results">
-							{hasAIProviders
-								? 'Type to search commands or ask AI anything...'
-								: 'Type to search commands...'}
-						</div>
+						<p class="no-results">No matches for “{query.trim()}”</p>
 					{/if}
 				{/each}
 			</div>
 
 			<div class="footer">
 				<div class="hint">
-					<span class="hint-item"><kbd>ctrl+shift+p</kbd> to toggle</span>
+					<span class="hint-item"><kbd>{shortcutLabel('palette-alt', mac)}</kbd> to toggle</span>
 					<span class="hint-item"><kbd>↑↓</kbd> to navigate</span>
 					<span class="hint-item"><kbd>↵</kbd> to select</span>
-					<span class="hint-item"><kbd>esc</kbd> to toggle open/close</span>
+					<span class="hint-item"><kbd>Esc</kbd> to clear, then close</span>
 				</div>
 			</div>
 		</div>
@@ -413,7 +477,7 @@
 	.palette-overlay {
 		position: fixed;
 		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
+		background: var(--color-overlay);
 		backdrop-filter: blur(4px);
 		display: flex;
 		align-items: flex-start;
@@ -467,10 +531,6 @@
 			height: 14px;
 		}
 
-		.search-input {
-			font-size: 0.688rem;
-		}
-
 		.command {
 			padding: var(--spacing-xs);
 			gap: var(--spacing-xs);
@@ -519,6 +579,15 @@
 			transform: translateY(0);
 			opacity: 1;
 		}
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.search-box {

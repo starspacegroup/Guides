@@ -5,8 +5,13 @@
   create/edit modals, and delete confirmation.
 -->
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
+	import Dialog from '$lib/components/Dialog.svelte';
+	import { goto } from '$app/navigation';
 	import RichTextEditor from '$lib/components/RichTextEditor.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
+	import { holdWhile } from '$lib/updates/guards';
+	import { onDestroy } from 'svelte';
 	import type { PageData } from './$types';
 
 	export let data: PageData;
@@ -22,6 +27,48 @@
 	// Filters
 	let statusFilter = data.filters?.status || '';
 	let searchQuery = data.filters?.search || '';
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	// Only the answer to the newest list request is shown.
+	let listRequest = 0;
+
+	// The router loads new data for each page and filter.
+	$: showLoaded(data);
+
+	function showLoaded(loaded: PageData) {
+		listRequest += 1;
+		contentType = loaded.contentType;
+		items = loaded.items || [];
+		tags = loaded.tags || [];
+		totalItems = loaded.totalItems || 0;
+		totalPages = loaded.totalPages || 1;
+		currentPage = loaded.currentPage || 1;
+		// Do not overwrite what is still being typed.
+		if (searchTimer === undefined) {
+			statusFilter = loaded.filters?.status || '';
+			searchQuery = loaded.filters?.search || '';
+		}
+		leavePastEnd();
+	}
+
+	function pageHref(page: number, status = statusFilter, search = searchQuery): string {
+		const params = new URLSearchParams();
+		if (status) params.set('status', status);
+		if (search) params.set('search', search);
+		if (page > 1) params.set('page', String(page));
+		const query = params.toString();
+		return `/admin/cms/${contentType.slug}${query ? `?${query}` : ''}`;
+	}
+
+	function showPage(page: number) {
+		goto(pageHref(page), { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	/** A page number past the end shows the last page, not an empty list. */
+	function leavePastEnd() {
+		if (typeof window !== 'undefined' && items.length === 0 && currentPage > totalPages) {
+			showPage(totalPages);
+		}
+	}
 
 	// UI state
 	let showCreateModal = false;
@@ -49,12 +96,12 @@
 	// SEO section visibility
 	let showSeoFields = false;
 
-	function getSortedFields() {
+	function getSortedFields(contentType: any) {
 		if (!contentType?.fields) return [];
 		return [...contentType.fields].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
 	}
 
-	$: sortedFields = getSortedFields();
+	$: sortedFields = getSortedFields(contentType);
 
 	function toggleMultiselectValue(fieldName: string, value: string) {
 		const current: string[] = formFields[fieldName] || [];
@@ -127,8 +174,10 @@
 	}
 
 	async function refreshItems() {
+		const request = ++listRequest;
 		try {
 			const qp = new URLSearchParams();
+			if (currentPage > 1) qp.set('page', String(currentPage));
 			if (statusFilter) qp.set('status', statusFilter);
 			if (searchQuery) qp.set('search', searchQuery);
 			qp.set('sortBy', 'sort_order');
@@ -137,10 +186,12 @@
 			const res = await fetch(`/api/cms/${contentType.slug}${qs}`);
 			if (res.ok) {
 				const d = await res.json();
+				if (request !== listRequest) return;
 				items = d.items || [];
 				totalItems = d.total || 0;
 				totalPages = d.totalPages || 1;
 				currentPage = d.page || 1;
+				leavePastEnd();
 			}
 		} catch (err) {
 			console.error('Failed to refresh items:', err);
@@ -188,6 +239,10 @@
 				body: JSON.stringify(body)
 			});
 
+			if (res.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!res.ok) {
 				const errData = await res.json();
 				errors.general = errData.message || 'Failed to create item';
@@ -235,6 +290,10 @@
 				body: JSON.stringify(body)
 			});
 
+			if (res.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!res.ok) {
 				const errData = await res.json();
 				errors.general = errData.message || 'Failed to update item';
@@ -251,6 +310,7 @@
 	}
 
 	function confirmDelete(item: any) {
+		errors = {};
 		deletingItem = item;
 		showDeleteConfirm = true;
 	}
@@ -264,6 +324,10 @@
 				method: 'DELETE'
 			});
 
+			if (res.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!res.ok) {
 				const errData = await res.json();
 				errors.general = errData.message || 'Failed to delete item';
@@ -279,9 +343,20 @@
 		}
 	}
 
-	function handleFilterChange() {
-		refreshItems();
+	function handleFilterChange(delay = 0) {
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => {
+			searchTimer = undefined;
+			showPage(1);
+		}, delay);
 	}
+
+	function handleStatusChange(event: Event) {
+		statusFilter = (event.currentTarget as HTMLSelectElement).value;
+		handleFilterChange();
+	}
+
+	onDestroy(() => clearTimeout(searchTimer));
 
 	function clearReorderState() {
 		draggedIndex = null;
@@ -362,18 +437,19 @@
 		items = nextItems.map((item, index) => ({ ...item, sortOrder: index }));
 
 		try {
-			const res = await fetch(`/api/cms/${contentType.slug}/reorder`, {
+			const res = await holdWhile(fetch(`/api/cms/${contentType.slug}/reorder`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ itemIds: nextItems.map((item) => item.id) })
-			});
+			}));
 
 			if (!res.ok) {
-				throw new Error('Failed to save order');
+				throw new Error(res.status === 401 ? SIGNED_OUT : 'Failed to update item order');
 			}
 		} catch (err) {
 			items = previousItems;
-			errors = { ...errors, general: 'Failed to update item order' };
+			const signedOut = err instanceof Error && err.message === SIGNED_OUT;
+			errors = { ...errors, general: signedOut ? SIGNED_OUT : 'Failed to update item order' };
 		} finally {
 			isSavingOrder = false;
 			clearReorderState();
@@ -443,9 +519,9 @@
 	function getStatusColor(status: string): string {
 		switch (status) {
 			case 'published':
-				return 'var(--color-success, #22c55e)';
+				return 'var(--color-success-text)';
 			case 'draft':
-				return 'var(--color-warning, #f59e0b)';
+				return 'var(--color-warning-text)';
 			case 'archived':
 				return 'var(--color-text-secondary)';
 			default:
@@ -580,7 +656,7 @@
 	{/if}
 
 	{#if errors.general && !showCreateModal && !showEditModal && !showDeleteConfirm}
-		<div class="error-banner page-error">{errors.general}</div>
+		<div class="error-banner page-error"><SaveError message={errors.general} /></div>
 	{/if}
 
 	<!-- Filters -->
@@ -591,9 +667,9 @@
 				class="search-input"
 				placeholder="Search {contentType.name.toLowerCase()}..."
 				bind:value={searchQuery}
-				on:input={handleFilterChange}
+				on:input={() => handleFilterChange(250)}
 			/>
-			<select class="status-filter" bind:value={statusFilter} on:change={handleFilterChange}>
+			<select class="status-filter" bind:value={statusFilter} on:change={handleStatusChange}>
 				<option value="">All statuses</option>
 				<option value="draft">Draft</option>
 				<option value="published">Published</option>
@@ -775,9 +851,7 @@
 			<div class="pagination">
 				{#each Array(totalPages) as _, i}
 					<a
-						href="/admin/cms/{contentType.slug}?page={i + 1}{statusFilter
-							? '&status=' + statusFilter
-							: ''}{searchQuery ? '&search=' + searchQuery : ''}"
+						href={pageHref(i + 1, statusFilter, searchQuery)}
 						class="pagination-btn"
 						class:active={currentPage === i + 1}
 					>
@@ -791,12 +865,7 @@
 
 <!-- Create/Edit Modal -->
 {#if showCreateModal || showEditModal}
-	<div
-		class="modal-overlay"
-		on:click|self={closeModals}
-		on:keydown={(e) => e.key === 'Escape' && closeModals()}
-		role="presentation"
-	>
+	<Dialog label="{showCreateModal ? 'Create' : 'Edit'} {contentType.name.replace(/s$/, '')}" onClose={closeModals}>
 		<div
 			class="modal"
 			role="dialog"
@@ -809,7 +878,7 @@
 			</div>
 			<div class="modal-body">
 				{#if errors.general}
-					<div class="error-banner">{errors.general}</div>
+					<div class="error-banner"><SaveError message={errors.general} /></div>
 				{/if}
 
 				<!-- Title -->
@@ -1064,18 +1133,13 @@
 				{/if}
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <!-- Delete Confirmation Modal -->
 {#if showDeleteConfirm && deletingItem}
-	<div
-		class="modal-overlay"
-		on:click|self={closeModals}
-		on:keydown={(e) => e.key === 'Escape' && closeModals()}
-		role="presentation"
-	>
-		<div class="modal modal-sm" role="dialog" aria-modal="true" aria-label="Confirm deletion">
+	<Dialog label="Confirm deletion" onClose={closeModals} closeOnBackdrop>
+		<div class="modal modal-sm">
 			<div class="modal-header">
 				<h2>Delete {contentType.name.replace(/s$/, '')}</h2>
 				<button class="btn-close" on:click={closeModals} aria-label="Close">&times;</button>
@@ -1085,6 +1149,9 @@
 					Are you sure you want to delete <strong>{deletingItem.title}</strong>? This action cannot
 					be undone.
 				</p>
+				{#if errors.general}
+					<div class="error-banner" role="alert"><SaveError message={errors.general} /></div>
+				{/if}
 			</div>
 			<div class="modal-footer">
 				<button class="btn btn-secondary" on:click={closeModals} disabled={isLoading}>Cancel</button
@@ -1094,7 +1161,7 @@
 				</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>
@@ -1371,7 +1438,7 @@
 
 	.item-card {
 		display: grid;
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--spacing-md);
 		padding: var(--spacing-md);
 		border: 1px solid var(--color-border);
@@ -1560,7 +1627,7 @@
 		}
 
 		.item-meta {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 
 		.item-actions {
@@ -1651,8 +1718,8 @@
 	}
 
 	.btn-danger {
-		background: var(--color-danger, #dc3545);
-		color: #fff;
+		background: var(--color-error);
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover:not(:disabled) {
@@ -1684,21 +1751,10 @@
 	}
 
 	.btn-icon-danger:hover {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	/* Modal */
-	.modal-overlay {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: flex-start;
-		justify-content: center;
-		padding: var(--spacing-2xl);
-		z-index: 1000;
-		overflow-y: auto;
-	}
 
 	.modal {
 		background: var(--color-background);
@@ -1800,7 +1856,7 @@
 	}
 
 	.form-group input.error {
-		border-color: var(--color-danger, #dc3545);
+		border-color: var(--color-error);
 	}
 
 	.form-group input::placeholder,
@@ -1831,20 +1887,20 @@
 	}
 
 	.required {
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 	}
 
 	.error-message {
 		display: block;
 		font-size: 0.75rem;
-		color: var(--color-danger, #dc3545);
+		color: var(--color-error-text);
 		margin-top: 0.25rem;
 	}
 
 	.error-banner {
-		background: color-mix(in srgb, var(--color-danger, #dc3545) 10%, var(--color-surface));
-		border: 1px solid var(--color-danger, #dc3545);
-		color: var(--color-danger, #dc3545);
+		background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+		border: 1px solid var(--color-error);
+		color: var(--color-error-text);
 		padding: var(--spacing-sm) var(--spacing-md);
 		border-radius: var(--radius-md);
 		font-size: 0.875rem;

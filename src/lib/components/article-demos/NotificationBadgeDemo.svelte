@@ -1,16 +1,21 @@
 <script lang="ts">
 	let unread = 7;
 
+	// Only a change from or to zero is announced, so a busy counter stays quiet.
+	let announcement = '';
+
 	function markRead() {
+		if (unread > 0) announcement = 'All notifications read';
 		unread = 0;
 	}
 
 	function addNotification() {
+		announcement = unread === 0 ? 'New notification' : '';
 		unread += 1;
 	}
 
 	$: badge = unread > 99 ? '99+' : String(unread);
-	$: badgeLabel = unread > 0 ? `${badge} unread notifications` : 'No unread notifications';
+	$: badgeLabel = unread > 0 ? `Inbox, ${badge} unread` : 'Inbox, nothing unread';
 </script>
 
 <section class="notification-badge-demo" data-header-demo="notification-badge-behavior">
@@ -23,6 +28,8 @@
 			{/if}
 		</button>
 
+		<p class="notification-badge-demo__status" role="status" aria-live="polite">{announcement}</p>
+
 		<div class="notification-badge-demo__actions">
 			<button type="button" on:click={markRead}>Mark all read</button>
 			<button type="button" on:click={addNotification}>Simulate alert</button>
@@ -31,6 +38,14 @@
 </section>
 
 <style>
+	.notification-badge-demo__status {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
 	.notification-badge-demo__frame {
 		display: grid;
 		gap: var(--spacing-sm);

@@ -15,7 +15,7 @@ describe('ModalDialogFocusDemo', () => {
 
 		expect(document.body.style.overflow).toBe('hidden');
 
-		await fireEvent.keyDown(window, { key: 'Escape' });
+		await fireEvent.keyDown(document.querySelector('dialog')!, { key: 'Escape' });
 		await tick();
 
 		expect(document.body.style.overflow).toBe('');
@@ -30,7 +30,7 @@ describe('ModalDialogFocusDemo', () => {
 
 		expect(screen.getByText('Backdrop softens the page behind the dialog.')).toBeInTheDocument();
 
-		const overlay = document.querySelector('.modal-dialog-focus-demo__overlay');
+		const overlay = document.querySelector('dialog');
 		expect(overlay).toBeTruthy();
 
 		if (!overlay) {
@@ -59,7 +59,7 @@ describe('ModalDialogFocusDemo', () => {
 		expect(dialog).toBeInTheDocument();
 		expect(document.activeElement).toBe(closeButton);
 
-		await fireEvent.keyDown(window, { key: 'Escape' });
+		await fireEvent.keyDown(document.querySelector('dialog')!, { key: 'Escape' });
 		await tick();
 
 		expect(screen.queryByRole('dialog', { name: 'Delete project' })).not.toBeInTheDocument();
@@ -73,10 +73,10 @@ describe('ModalDialogFocusDemo', () => {
 		await tick();
 
 		const closeButton = screen.getByRole('button', { name: 'Close dialog' });
-		const keepEditingButton = screen.getByRole('button', { name: 'Keep editing' });
+		const keepEditingButton = screen.getByRole('button', { name: 'Delete draft' });
 
 		keepEditingButton.focus();
-		await fireEvent.keyDown(window, { key: 'Tab' });
+		await fireEvent.keyDown(document.querySelector('dialog')!, { key: 'Tab' });
 		await tick();
 
 		expect(document.activeElement).toBe(closeButton);

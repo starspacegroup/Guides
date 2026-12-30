@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
 
@@ -26,6 +27,7 @@
 				body: JSON.stringify({ disabled: !setupInfo.resetRouteDisabled })
 			});
 
+			if (response.status === 401) throw new Error(SIGNED_OUT);
 			if (!response.ok) {
 				const data = await response.json();
 				throw new Error(data.message || 'Failed to update setting');
@@ -236,7 +238,7 @@
 					</button>
 				</div>
 				{#if resetError}
-					<p class="error-text">{resetError}</p>
+					<p class="error-text" role="alert"><SaveError message={resetError} /></p>
 				{/if}
 				{#if !setupInfo.resetRouteDisabled}
 					<div class="status status-warning">
@@ -403,15 +405,15 @@
 	}
 
 	.status-success {
-		background-color: rgba(34, 197, 94, 0.1);
-		color: rgb(34, 197, 94);
-		border: 1px solid rgba(34, 197, 94, 0.3);
+		background-color: var(--color-success-soft);
+		color: var(--color-success-text);
+		border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
 	}
 
 	.status-warning {
-		background-color: rgba(234, 179, 8, 0.1);
-		color: rgb(234, 179, 8);
-		border: 1px solid rgba(234, 179, 8, 0.3);
+		background-color: var(--color-warning-soft);
+		color: var(--color-warning-text);
+		border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
 	}
 
 	.hint {
@@ -471,7 +473,7 @@
 		left: 3px;
 		width: 20px;
 		height: 20px;
-		background: white;
+		background: var(--color-ink-light);
 		border-radius: 50%;
 		transition: transform var(--transition-fast);
 	}
@@ -481,7 +483,7 @@
 	}
 
 	.error-text {
-		color: var(--color-error);
+		color: var(--color-error-text);
 		font-size: 0.8rem;
 		margin-top: var(--spacing-sm);
 	}

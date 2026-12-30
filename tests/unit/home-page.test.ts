@@ -41,22 +41,22 @@ describe('Home page', () => {
 		expect(
 			screen.getByRole('heading', {
 				level: 1,
-				name: /software guides for launch-ready apps/i
+				name: 'Clear rules and checklists for people building apps, with or without AI'
 			})
 		).toBeTruthy();
-		expect(
-			screen.getByText(/explore a curated library of practical guidance for building the future of software/i)
-		).toBeTruthy();
-		expect(
-			screen.getByRole('link', {
-				name: /design system nebulakit everything here in one easy sveltekit template/i
-			})
-		).toHaveAttribute('href', 'https://nebulakit.starspace.group');
-		expect(
-			screen.getByRole('link', {
-				name: /design system nebulakit everything here in one easy sveltekit template/i
-			})
-		).toHaveAttribute('target', '_blank');
+		expect(screen.getByText(/each guide gives one rule/i)).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Browse the guides' })).toHaveAttribute(
+			'href',
+			'#guide-types'
+		);
+		const nebula = screen.getByRole('link', { name: 'NebulaKit' });
+		expect(nebula).toHaveAttribute('href', 'https://nebulakit.starspace.group');
+		expect(nebula).toHaveAttribute('target', '_blank');
+		expect(nebula.className).not.toContain('button');
+		expect(screen.getByRole('link', { name: /use these guides with your ai/i })).toHaveAttribute(
+			'href',
+			'/agents'
+		);
 		expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument();
 		expect(screen.queryByText(/publish practical guides/i)).not.toBeInTheDocument();
 		expect(screen.queryByText(/create a section/i)).not.toBeInTheDocument();

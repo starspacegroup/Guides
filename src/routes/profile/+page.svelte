@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InterfaceSettings from '$lib/components/InterfaceSettings.svelte';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
@@ -237,14 +238,27 @@
 								</button>
 							{/if}
 						</div>
+						{#if connectedProviderIds.has(provider.id) && !canDisconnect}
+							<p class="disconnect-reason">
+								This is your only sign-in method, so it cannot be disconnected.
+							</p>
+						{/if}
 					</div>
 				{/each}
 			</div>
 		</div>
 	</div>
+
+	<InterfaceSettings />
 </div>
 
 <style>
+	.disconnect-reason {
+		flex-basis: 100%;
+		font-size: 0.875rem;
+		color: var(--color-text-secondary);
+	}
+
 	.profile-container {
 		max-width: 48rem;
 		margin: 0 auto;
@@ -413,15 +427,15 @@
 	}
 
 	.alert-error {
-		background-color: rgba(239, 68, 68, 0.1);
+		background-color: var(--color-error-soft);
 		border: 1px solid var(--color-error);
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 
 	.alert-success {
-		background-color: rgba(34, 197, 94, 0.1);
+		background-color: var(--color-success-soft);
 		border: 1px solid var(--color-success);
-		color: var(--color-success);
+		color: var(--color-success-text);
 	}
 
 	.accounts-list {
@@ -460,12 +474,12 @@
 
 	.connected-badge {
 		padding: var(--spacing-xs) var(--spacing-sm);
-		background-color: rgba(34, 197, 94, 0.1);
+		background-color: var(--color-success-soft);
 		border: 1px solid var(--color-success);
 		border-radius: var(--radius-sm);
 		font-size: 0.75rem;
 		font-weight: 500;
-		color: var(--color-success);
+		color: var(--color-success-text);
 	}
 
 	.account-actions {

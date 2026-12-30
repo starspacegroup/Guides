@@ -205,50 +205,50 @@
 
 	/* Listening state - green/primary, energetic */
 	.voice-button.active.listening {
-		background: linear-gradient(135deg, var(--color-success), #10b981);
-		color: white;
+		background: linear-gradient(135deg, var(--color-success), var(--color-success));
+		color: var(--color-on-success);
 		animation: pulse-ring-green 2s ease-in-out infinite;
 	}
 
 	.voice-button.active.listening:hover {
-		background: linear-gradient(135deg, #10b981, #059669);
+		background: linear-gradient(135deg, var(--color-success), var(--color-success-hover));
 	}
 
 	@keyframes pulse-ring-green {
 		0%,
 		100% {
-			box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 60%, transparent);
 		}
 		50% {
-			box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+			box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-success) 0%, transparent);
 		}
 	}
 
 	/* Processing state - yellow/warning, slower pulse */
 	.voice-button.active.processing {
-		background: linear-gradient(135deg, var(--color-warning), #f59e0b);
-		color: white;
+		background: linear-gradient(135deg, var(--color-warning), var(--color-warning));
+		color: var(--color-on-warning);
 		animation: pulse-ring-yellow 3s ease-in-out infinite;
 	}
 
 	.voice-button.active.processing:hover {
-		background: linear-gradient(135deg, #f59e0b, #d97706);
+		background: linear-gradient(135deg, var(--color-warning), var(--color-warning-hover));
 	}
 
 	@keyframes pulse-ring-yellow {
 		0%,
 		100% {
-			box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5);
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-warning) 50%, transparent);
 		}
 		50% {
-			box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+			box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-warning) 0%, transparent);
 		}
 	}
 
 	/* Speaking state - blue/primary, smooth pulse */
 	.voice-button.active.speaking {
 		background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-		color: white;
+		color: var(--color-on-secondary);
 		animation: pulse-ring-blue 2.5s ease-in-out infinite;
 	}
 
@@ -259,31 +259,31 @@
 	@keyframes pulse-ring-blue {
 		0%,
 		100% {
-			box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5);
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 50%, transparent);
 		}
 		50% {
-			box-shadow: 0 0 0 8px rgba(59, 130, 246, 0);
+			box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary) 0%, transparent);
 		}
 	}
 
 	/* Default active state (fallback) - red */
 	.voice-button.active:not(.listening):not(.processing):not(.speaking) {
-		background: linear-gradient(135deg, var(--color-error), #dc2626);
-		color: white;
+		background: linear-gradient(135deg, var(--color-error), var(--color-error-hover));
+		color: var(--color-on-error);
 		animation: pulse-ring-red 2s ease-in-out infinite;
 	}
 
 	.voice-button.active:not(.listening):not(.processing):not(.speaking):hover {
-		background: linear-gradient(135deg, #ef4444, #dc2626);
+		background: linear-gradient(135deg, var(--color-error), var(--color-error-hover));
 	}
 
 	@keyframes pulse-ring-red {
 		0%,
 		100% {
-			box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-error) 50%, transparent);
 		}
 		50% {
-			box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+			box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-error) 0%, transparent);
 		}
 	}
 

@@ -83,27 +83,22 @@
 		<div class="hero-copy">
 			<div class="hero-intro">
 				<p class="eyebrow">guides.starspace.group</p>
-				<h1 data-rainbow-title="true">Software guides for launch-ready apps</h1>
+				<h1 data-rainbow-title="true">
+						Clear rules and checklists for people building apps, with or without AI
+					</h1>
 			</div>
 			<p class="lede">
-				Explore a curated library of practical guidance for building the future of software,
-				from interface patterns to product decisions and release-ready systems.
+				Each guide gives one rule, the reason for it, what you must do, and a checklist to check your
+				work. Free to read.
 			</p>
 			<div class="actions">
-				<a class="button primary" href="#guide-types">Browse Guide Types</a>
-				<a
-					class="button nebula"
-					href={nebulaKitHref}
-					target="_blank"
-					rel="noreferrer"
-				>
-					<span class="button-kicker">Design system</span>
-					<span class="button-copy">
-						<span class="button-title">NebulaKit</span>
-						<span class="button-detail">Everything here in one easy SvelteKit template</span>
-					</span>
-				</a>
+				<a class="button primary" href="#guide-types">Browse the guides</a>
 			</div>
+			<p class="template-note">
+				Starting a new app? This site is built on
+				<a href={nebulaKitHref} target="_blank" rel="noreferrer">NebulaKit</a>, a SvelteKit
+				template.
+			</p>
 		</div>
 
 		<div class="hero-panel">
@@ -230,7 +225,7 @@
 
 	.hero {
 		display: grid;
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--spacing-md);
 		padding: var(--spacing-lg);
 		border: 1px solid var(--color-border);
@@ -263,9 +258,9 @@
 
 	h1 {
 		margin: 0;
-		font-size: clamp(1.85rem, 9vw, 3.25rem);
+		font-size: clamp(1.75rem, 7.5vw, 3rem);
 		line-height: 1.05;
-		max-width: 12ch;
+		max-width: 18ch;
 	}
 
 	.lede {
@@ -405,65 +400,13 @@
 		color: var(--color-background);
 	}
 
-	.button.nebula {
-		justify-content: flex-start;
-		align-items: flex-start;
-		min-height: 0;
-		padding: 0.9rem 1rem;
-		gap: 0.85rem;
-		background:
-			linear-gradient(
-				135deg,
-				color-mix(in srgb, var(--color-background) 84%, var(--color-secondary)) 0%,
-				color-mix(in srgb, var(--color-surface) 86%, var(--color-primary)) 52%,
-				color-mix(in srgb, var(--color-background) 84%, var(--color-primary)) 100%
-			),
-			var(--color-background);
-		border-color: color-mix(in srgb, var(--color-secondary) 38%, var(--color-border));
-		box-shadow:
-			inset 0 1px 0 color-mix(in srgb, var(--color-background) 82%, transparent),
-			var(--shadow-sm);
-	}
-
-	.button.nebula:hover {
-		border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
-		box-shadow:
-			inset 0 1px 0 color-mix(in srgb, var(--color-background) 82%, transparent),
-			var(--shadow-lg);
-	}
-
-	.button-kicker {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 4.5rem;
-		padding: 0.45rem 0.6rem;
-		border-radius: var(--radius-pill, 999px);
-		background: color-mix(in srgb, var(--color-background) 76%, transparent);
-		border: 1px solid color-mix(in srgb, var(--color-border) 68%, var(--color-primary));
-		font-size: 0.72rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
+	.template-note {
 		color: var(--color-text-secondary);
-		flex-shrink: 0;
+		font-size: 0.9rem;
 	}
 
-	.button-copy {
-		display: grid;
-		gap: 0.2rem;
-	}
-
-	.button-title {
-		font-size: 1rem;
-		font-weight: 700;
-		line-height: 1.2;
-		color: var(--color-text);
-	}
-
-	.button-detail {
-		font-size: 0.84rem;
-		line-height: 1.5;
-		color: var(--color-text-secondary);
+	.template-note a {
+		text-decoration: underline;
 	}
 
 	.guide-types {
@@ -519,7 +462,7 @@
 
 	.card-grid {
 		display: grid;
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--spacing-md);
 	}
 
@@ -828,7 +771,7 @@
 			var(--color-surface);
 		border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
 		box-shadow:
-			inset 0 1px 0 color-mix(in srgb, var(--color-background) 10%, white),
+			inset 0 1px 0 color-mix(in srgb, var(--color-background) 10%, var(--color-ink-light)),
 			0 0 0 1px color-mix(in srgb, var(--color-background) 14%, transparent);
 	}
 
@@ -868,9 +811,6 @@
 			width: fit-content;
 		}
 
-		.button.nebula {
-			max-width: 22rem;
-		}
 
 		.card-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -910,8 +850,8 @@
 		}
 
 		h1 {
-			font-size: clamp(3rem, 4.4vw, 4.8rem);
-			max-width: 10ch;
+			font-size: clamp(2.5rem, 3.4vw, 3.6rem);
+			max-width: 18ch;
 		}
 
 		.lede {

@@ -4,6 +4,8 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { quintOut } from 'svelte/easing';
 	import { fade, fly } from 'svelte/transition';
+	import { holdUpdate, holdWhile } from '$lib/updates/guards';
+	import { ChatStreamError, readChatStream } from './chat/sse';
 	import VoiceButton from './VoiceButton.svelte';
 
 	// Voice availability is passed from server - defaults to false for safety
@@ -27,6 +29,8 @@
 
 	let isLoading = false;
 	let streamingContent = '';
+	/** A failed reply is shown, and is not saved as something the assistant said. */
+	let chatError = '';
 
 	let input = '';
 	let chatContainer: HTMLDivElement;
@@ -81,7 +85,11 @@
 		}
 	}
 
+	// A reload would end a voice call.
+	const releaseVoiceHold = holdUpdate('chat-voice', () => isVoiceActive);
+
 	onDestroy(() => {
+		releaseVoiceHold();
 		if (realtimeWs) {
 			realtimeWs.close();
 		}
@@ -143,77 +151,52 @@
 
 		input = '';
 		isLoading = true;
+		chatError = '';
 		autoResizeTextarea();
 		scrollToBottom();
 
+		await holdWhile(streamReply(conversationId));
+	}
+
+	async function streamReply(conversationId: string) {
 		try {
 			// Stream response from API with selected model
 			const response = await fetch('/api/chat/stream', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ messages: $currentMessages, model: selectedModel })
+				body: JSON.stringify({
+					messages: $currentMessages,
+					model: selectedModel,
+					timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+				})
 			});
 
 			if (!response.ok) {
-				throw new Error('Failed to send message');
+				throw new ChatStreamError(
+					response.status === 401
+						? 'Your sign-in ended. Sign in again to chat.'
+						: `The message could not be sent (${response.status}).`
+				);
 			}
+			if (!response.body) throw new ChatStreamError('The server sent no reply.');
 
-			const reader = response.body?.getReader();
-			if (!reader) throw new Error('No response body');
-
-			const decoder = new TextDecoder();
-			let assistantContent = '';
-			let usageData: MessageCost | undefined;
-
-			while (true) {
-				const { done, value } = await reader.read();
-				if (done) break;
-
-				const chunk = decoder.decode(value);
-				const lines = chunk.split('\n');
-
-				for (const line of lines) {
-					if (line.startsWith('data: ')) {
-						const data = line.slice(6);
-						if (data === '[DONE]') continue;
-
-						try {
-							const parsed = JSON.parse(data);
-							if (parsed.content) {
-								assistantContent += parsed.content;
-								streamingContent = assistantContent;
-							}
-							if (parsed.usage) {
-								usageData = {
-									inputTokens: parsed.usage.inputTokens,
-									outputTokens: parsed.usage.outputTokens,
-									totalCost: parsed.usage.totalCost,
-									model: parsed.usage.model,
-									displayName: parsed.usage.displayName
-								};
-							}
-						} catch (e) {
-							console.error('Failed to parse SSE:', e);
-						}
-					}
-				}
-			}
+			const { content, usage } = await readChatStream(
+				response.body,
+				(text) => (streamingContent = text)
+			);
 
 			// Add complete assistant message to store with cost data
 			chatHistoryStore.addMessage(conversationId, {
 				role: 'assistant',
-				content: assistantContent,
-				cost: usageData
+				content,
+				cost: usage
 			});
-			streamingContent = '';
 		} catch (err) {
 			console.error('Send message error:', err);
-			// Show error message
-			chatHistoryStore.addMessage(conversationId, {
-				role: 'assistant',
-				content: 'Sorry, I encountered an error. Please try again.'
-			});
+			chatError =
+				err instanceof ChatStreamError ? err.message : 'The reply failed. Please try again.';
 		} finally {
+			streamingContent = '';
 			isLoading = false;
 			scrollToBottom();
 		}
@@ -291,7 +274,6 @@
 			// Connect to OpenAI Realtime API via WebSocket
 			const wsModel = model || 'gpt-4o-realtime-preview-2024-12-17';
 			console.log('Connecting to OpenAI Realtime API with model:', wsModel);
-			console.log('Token length:', token?.length, 'Token prefix:', token?.substring(0, 20) + '...');
 
 			realtimeWs = new WebSocket(`wss://api.openai.com/v1/realtime?model=${wsModel}`, [
 				'realtime',
@@ -831,6 +813,10 @@
 		{/if}
 	</div>
 
+	{#if chatError}
+		<p class="chat-error" role="alert">{chatError}</p>
+	{/if}
+
 	<!-- Unified Input Area -->
 	<div class="unified-input-area">
 		<!-- Model selector (only if multiple models available) -->
@@ -948,6 +934,14 @@
 		position: relative;
 	}
 
+	.chat-error {
+		max-width: 1200px;
+		width: 100%;
+		margin: 0 auto;
+		padding: var(--spacing-sm) var(--spacing-lg);
+		color: var(--color-error-text);
+	}
+
 	.chat-messages {
 		flex: 1;
 		overflow-y: auto;
@@ -1003,7 +997,7 @@
 	.message.user .message-avatar {
 		background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
 		border: none;
-		color: white;
+		color: var(--color-on-secondary);
 	}
 
 	.message-bubble {
@@ -1028,7 +1022,7 @@
 
 	.message.user .message-content {
 		background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-		color: white;
+		color: var(--color-on-secondary);
 		border: none;
 	}
 
@@ -1040,10 +1034,10 @@
 	@keyframes pulse {
 		0%,
 		100% {
-			box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4);
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 40%, transparent);
 		}
 		50% {
-			box-shadow: 0 0 0 8px rgba(59, 130, 246, 0);
+			box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary) 0%, transparent);
 		}
 	}
 
@@ -1132,7 +1126,8 @@
 	}
 
 	.unified-input-area {
-		padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
+		padding: var(--spacing-md) var(--spacing-lg);
+		padding-bottom: max(var(--spacing-lg), env(safe-area-inset-bottom));
 		border-top: 1px solid var(--color-border);
 		background: var(--color-surface);
 		backdrop-filter: blur(12px);
@@ -1176,7 +1171,7 @@
 	.model-select:focus {
 		outline: none;
 		border-color: var(--color-primary);
-		box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 20%, transparent);
 	}
 
 	.model-select:disabled {
@@ -1207,7 +1202,7 @@
 	.input-container.focused {
 		border-color: var(--color-primary);
 		box-shadow:
-			0 0 0 4px rgba(59, 130, 246, 0.08),
+			0 0 0 4px color-mix(in srgb, var(--color-primary) 8%, transparent),
 			var(--shadow-md);
 	}
 
@@ -1288,7 +1283,7 @@
 	}
 
 	.char-count.warning {
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 		font-weight: 600;
 	}
 
@@ -1318,12 +1313,12 @@
 
 	.send-button-inline.can-send {
 		background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-		color: white;
-		box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+		color: var(--color-on-secondary);
+		box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 30%, transparent);
 	}
 
 	.send-button-inline.can-send:hover {
-		box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+		box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 40%, transparent);
 		transform: scale(1.08) translateY(-1px);
 	}
 
@@ -1366,7 +1361,7 @@
 		font-family: var(--font-mono);
 		font-size: 0.688rem;
 		color: var(--color-text);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+		box-shadow: 0 1px 2px color-mix(in srgb, var(--color-overlay) 10%, transparent);
 	}
 
 	@media (max-width: 768px) {
@@ -1375,7 +1370,8 @@
 		}
 
 		.unified-input-area {
-			padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+			padding: var(--spacing-sm) var(--spacing-md);
+			padding-bottom: max(var(--spacing-md), env(safe-area-inset-bottom));
 		}
 
 		.chat-messages {

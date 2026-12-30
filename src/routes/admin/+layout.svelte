@@ -71,6 +71,7 @@
 	.admin-layout {
 		display: flex;
 		min-height: 100vh;
+		min-height: 100svh;
 		background: var(--color-background);
 	}
 

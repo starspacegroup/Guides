@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
+	import Dialog from '$lib/components/Dialog.svelte';
 	import { onMount } from 'svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
@@ -21,6 +23,11 @@
 	}
 
 	let keys = data.keys || [];
+	$: showLoaded(data);
+
+	function showLoaded(loaded: PageData) {
+		keys = loaded.keys || [];
+	}
 	let showForm = false;
 	let editingKey: any = null;
 	let formData = {
@@ -36,6 +43,8 @@
 	let visibleKeys: Record<string, boolean> = {};
 	let showDeleteConfirm = false;
 	let deletingKeyId: string | null = null;
+	let deleteError = '';
+	let toggleError = '';
 
 	// OpenAI models loaded from API
 	let openaiChatModels: ModelWithPricing[] = [];
@@ -267,7 +276,8 @@
 				closeForm();
 			} else {
 				const body = await response.json().catch(() => null);
-				errors.submit = body?.message || 'Failed to save key';
+				errors.submit =
+					response.status === 401 ? SIGNED_OUT : body?.message || 'Failed to save key';
 			}
 		} catch (error) {
 			errors.submit = 'An error occurred while saving';
@@ -282,10 +292,12 @@
 	function closeDeleteConfirm() {
 		deletingKeyId = null;
 		showDeleteConfirm = false;
+		deleteError = '';
 	}
 
 	async function confirmDelete() {
 		if (!deletingKeyId) return;
+		deleteError = '';
 
 		try {
 			const response = await fetch(`/api/admin/ai-keys/${deletingKeyId}`, {
@@ -295,9 +307,16 @@
 			if (response.ok) {
 				keys = keys.filter((k: any) => k.id !== deletingKeyId);
 				closeDeleteConfirm();
+			} else {
+				const body = await response.json().catch(() => null);
+				deleteError =
+					response.status === 401
+						? SIGNED_OUT
+						: body?.message || `Failed to delete the key (${response.status})`;
 			}
 		} catch (error) {
 			console.error('Failed to delete key:', error);
+			deleteError = 'Failed to delete the key';
 		}
 	}
 
@@ -310,6 +329,7 @@
 	}
 
 	async function toggleEnabled(keyId: string, currentEnabled: boolean) {
+		toggleError = '';
 		// Optimistically update UI
 		keys = keys.map((k: any) => (k.id === keyId ? { ...k, enabled: !currentEnabled } : k));
 
@@ -326,7 +346,8 @@
 				// Revert on failure
 				keys = keys.map((k: any) => (k.id === keyId ? { ...k, enabled: currentEnabled } : k));
 				const body = await response.json().catch(() => null);
-				alert(body?.message || 'Failed to toggle key status');
+				toggleError =
+					response.status === 401 ? SIGNED_OUT : body?.message || 'Failed to change the key.';
 			}
 		} catch (error) {
 			// Revert on error
@@ -361,6 +382,10 @@
 			Add AI Key
 		</button>
 	</div>
+
+	{#if toggleError}
+		<p class="error-message" role="alert"><SaveError message={toggleError} /></p>
+	{/if}
 
 	{#if keys.length === 0}
 		<div class="empty-state">
@@ -520,12 +545,8 @@
 </div>
 
 {#if showForm}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeForm}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="modal modal-lg" on:click|stopPropagation>
+	<Dialog label={editingKey ? 'Edit AI Key' : 'Add New AI Key'} onClose={closeForm}>
+		<div class="modal modal-lg">
 			<div class="modal-header">
 				<h2>{editingKey ? 'Edit AI Key' : 'Add New AI Key'}</h2>
 				<button class="btn-close" on:click={closeForm} aria-label="Close">
@@ -817,7 +838,7 @@
 				{/if}
 
 				{#if errors.submit}
-					<div class="error-message submit-error">{errors.submit}</div>
+					<div class="error-message submit-error" role="alert"><SaveError message={errors.submit} /></div>
 				{/if}
 			</div>
 			<div class="modal-footer">
@@ -839,28 +860,27 @@
 				</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 {#if showDeleteConfirm}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="modal-overlay" on:click={closeDeleteConfirm}>
-		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="modal modal-sm" on:click|stopPropagation>
+	<Dialog label="Confirm Deletion" onClose={closeDeleteConfirm} closeOnBackdrop>
+		<div class="modal modal-sm">
 			<div class="modal-header">
 				<h2>Confirm Deletion</h2>
 			</div>
 			<div class="modal-body">
 				<p>Are you sure you want to delete this AI provider key? This action cannot be undone.</p>
+				{#if deleteError}
+					<p class="error-message" role="alert"><SaveError message={deleteError} /></p>
+				{/if}
 			</div>
 			<div class="modal-footer">
 				<button class="btn btn-secondary" on:click={closeDeleteConfirm}>Cancel</button>
 				<button class="btn btn-danger" on:click={confirmDelete}>Confirm</button>
 			</div>
 		</div>
-	</div>
+	</Dialog>
 {/if}
 
 <style>
@@ -920,12 +940,12 @@
 	}
 
 	.btn-danger {
-		background: #ef4444;
-		color: white;
+		background: var(--color-error);
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover {
-		background: #dc2626;
+		background: var(--color-error-hover);
 	}
 
 	.btn-icon {
@@ -948,8 +968,8 @@
 	}
 
 	.btn-icon.btn-danger:hover {
-		background: #fef2f2;
-		color: #ef4444;
+		background: var(--color-error-soft);
+		color: var(--color-error-text);
 	}
 
 	.btn-icon-sm {
@@ -1094,18 +1114,6 @@
 		color: var(--color-text-secondary);
 	}
 
-	.modal-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-	}
 
 	.modal {
 		background: var(--color-surface);
@@ -1208,28 +1216,28 @@
 	}
 
 	.form-group input.error {
-		border-color: #ef4444;
+		border-color: var(--color-error);
 	}
 
 	.error-message {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.875rem;
-		color: #ef4444;
+		color: var(--color-error-text);
 	}
 
 	.warning-message {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.813rem;
-		color: #f59e0b;
+		color: var(--color-warning-text);
 	}
 
 	.success-hint {
 		display: block;
 		margin-top: var(--spacing-xs);
 		font-size: 0.813rem;
-		color: #10b981;
+		color: var(--color-success-text);
 	}
 
 	.loading-indicator {
@@ -1244,8 +1252,8 @@
 		padding: var(--spacing-md);
 		background: linear-gradient(
 			135deg,
-			var(--color-primary-soft, rgba(99, 102, 241, 0.1)),
-			var(--color-secondary-soft, rgba(139, 92, 246, 0.1))
+			var(--color-primary-soft),
+			var(--color-secondary-soft)
 		);
 		border-radius: var(--radius-md);
 		border: 1px solid var(--color-border);
@@ -1320,7 +1328,7 @@
 
 	.form-row {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--spacing-md);
 	}
 
@@ -1385,8 +1393,8 @@
 		border-color: var(--color-primary);
 		background: linear-gradient(
 			135deg,
-			var(--color-primary-soft, rgba(99, 102, 241, 0.1)),
-			var(--color-secondary-soft, rgba(139, 92, 246, 0.05))
+			var(--color-primary-soft),
+			var(--color-secondary-soft)
 		);
 	}
 
@@ -1439,13 +1447,13 @@
 	}
 
 	.price-tag.cached {
-		background: rgba(16, 185, 129, 0.1);
-		color: #10b981;
+		background: var(--color-success-soft);
+		color: var(--color-success-text);
 	}
 
 	.price-tag.audio {
-		background: rgba(139, 92, 246, 0.1);
-		color: var(--color-secondary, #8b5cf6);
+		background: var(--color-secondary-soft);
+		color: var(--color-secondary);
 	}
 
 	.price-label {
@@ -1567,7 +1575,7 @@
 	.submit-error {
 		margin-top: var(--spacing-md);
 		padding: var(--spacing-sm);
-		background: rgba(239, 68, 68, 0.1);
+		background: var(--color-error-soft);
 		border-radius: var(--radius-md);
 	}
 
@@ -1585,11 +1593,11 @@
 
 	@media (max-width: 600px) {
 		.form-row {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 
 		.model-grid {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 
 		.section-header {

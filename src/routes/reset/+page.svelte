@@ -137,6 +137,7 @@
 <style>
 	.container {
 		min-height: calc(100vh - 64px);
+		min-height: calc(100svh - 64px);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -247,7 +248,7 @@
 	}
 
 	.error-message {
-		color: var(--color-error);
+		color: var(--color-error-text);
 		font-size: 0.875rem;
 		margin-bottom: var(--spacing-md);
 	}
@@ -274,7 +275,7 @@
 
 	.btn-danger {
 		background: var(--color-error);
-		color: white;
+		color: var(--color-on-error);
 	}
 
 	.btn-danger:hover:not(:disabled) {

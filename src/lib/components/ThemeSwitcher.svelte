@@ -5,6 +5,11 @@
 	export let variant: 'fixed' | 'inline' | 'dropdown' = 'fixed';
 	export let simpleToggle = false; // If true, just toggle between light/dark
 
+	const cycle = ['light', 'dark', 'system'] as const;
+	$: actionLabel = simpleToggle
+		? `Switch to ${$resolvedTheme === 'light' ? 'dark' : 'light'} theme`
+		: `Switch to ${cycle[(cycle.indexOf($themePreference) + 1) % cycle.length]} theme`;
+
 	function toggleTheme() {
 		if (simpleToggle) {
 			// Simple toggle between light and dark
@@ -12,7 +17,6 @@
 			themePreference.set(newTheme);
 		} else {
 			// Cycle through light, dark, system
-			const cycle = ['light', 'dark', 'system'] as const;
 			const currentIndex = cycle.indexOf($themePreference);
 			const nextIndex = (currentIndex + 1) % cycle.length;
 			themePreference.set(cycle[nextIndex]);
@@ -26,13 +30,14 @@
 	class:inline={variant === 'inline'}
 	class:dropdown={variant === 'dropdown'}
 	on:click={toggleTheme}
-	aria-label="Toggle theme"
-	title="Toggle {$resolvedTheme === 'light' ? 'dark' : 'light'} mode"
+	aria-label={actionLabel}
+	title={actionLabel}
 >
 	{#if simpleToggle}
-		{#if $resolvedTheme === 'dark'}
-			<!-- Sun icon for dark mode (shows what you'll get) -->
-			<svg
+		<!-- Both icons are drawn and CSS picks one from data-theme, which is set before the first
+		     paint. The server does not know the theme. -->
+		<svg
+			class="icon-to-light"
 				width="20"
 				height="20"
 				viewBox="0 0 24 24"
@@ -52,9 +57,8 @@
 				<line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
 				<line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
 			</svg>
-		{:else}
-			<!-- Moon icon for light mode (shows what you'll get) -->
-			<svg
+		<svg
+			class="icon-to-dark"
 				width="20"
 				height="20"
 				viewBox="0 0 24 24"
@@ -66,7 +70,6 @@
 			>
 				<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
 			</svg>
-		{/if}
 	{:else if $themePreference === 'system'}
 		<svg
 			width="20"
@@ -129,8 +132,8 @@
 	/* Fixed variant - bottom right corner */
 	.theme-switcher.fixed {
 		position: fixed;
-		bottom: var(--spacing-lg);
-		right: var(--spacing-lg);
+		bottom: max(var(--spacing-lg), env(safe-area-inset-bottom));
+		right: max(var(--spacing-lg), env(safe-area-inset-right));
 		width: 48px;
 		height: 48px;
 		border-radius: 50%;
@@ -177,6 +180,15 @@
 
 	svg {
 		color: var(--color-text);
+		display: block;
+	}
+
+	.icon-to-light,
+	:global([data-theme='dark']) .icon-to-dark {
+		display: none;
+	}
+
+	:global([data-theme='dark']) .icon-to-light {
 		display: block;
 	}
 </style>

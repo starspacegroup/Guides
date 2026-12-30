@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import { onDestroy, onMount } from 'svelte';
+	import { isMacPlatform, shortcutLabel } from '$lib/stores/shortcuts';
 	import ThemeSwitcher from './ThemeSwitcher.svelte';
 	import ThemeToggle from './ThemeToggle.svelte';
 
@@ -8,7 +9,7 @@
 	let isDesktopNav = false;
 	let previousBodyOverflow = '';
 	onMount(() => {
-		isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+		isMac = isMacPlatform(navigator);
 
 		const desktopNavQuery = window.matchMedia('(min-width: 768px)');
 		const handleDesktopNavChange = (event: MediaQueryListEvent) => {
@@ -58,7 +59,8 @@
 	}
 
 	function handleWindowKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
+		if (event.key === 'Escape' && (userDropdownOpen || mobileMenuOpen)) {
+			event.preventDefault();
 			closeUserDropdown();
 			closeMobileMenu();
 		}
@@ -132,7 +134,7 @@
 						<circle cx="11" cy="11" r="8"></circle>
 						<path d="m21 21-4.35-4.35"></path>
 					</svg>
-					<kbd class="command-palette-kbd">{isMac ? '⌘' : 'Ctrl+'}K</kbd>
+					<kbd class="command-palette-kbd">{shortcutLabel('palette', isMac)}</kbd>
 				</button>
 			</div>
 
@@ -511,6 +513,7 @@
 		inset: 0;
 		width: 100vw;
 		min-height: 100dvh;
+		min-height: 100svh;
 		background: var(--color-surface);
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -527,6 +530,7 @@
 		display: flex;
 		flex-direction: column;
 		min-height: 100dvh;
+		min-height: 100svh;
 		width: 100%;
 		background: var(--color-surface);
 	}
@@ -550,6 +554,7 @@
 		align-items: center;
 		justify-content: center;
 		min-height: calc(100dvh - 72px);
+		min-height: calc(100svh - 72px);
 		padding: var(--spacing-xl) var(--spacing-lg)
 			calc(var(--spacing-2xl) + env(safe-area-inset-bottom));
 	}
@@ -783,7 +788,7 @@
 	}
 
 	.logout-item {
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 
 	.logout-item:hover {
