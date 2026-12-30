@@ -694,10 +694,6 @@
 	}
 </script>
 
-<svelte:head>
-	<title>AI Chat - Guides</title>
-</svelte:head>
-
 <div class="chat-interface">
 	<!-- Messages container -->
 	<div class="chat-messages" bind:this={chatContainer} role="region" aria-label="Chat messages">

@@ -12,7 +12,7 @@
 	export let title: string;
 	/** Page description for search engines and social shares */
 	export let description: string = '';
-	/** Absolute or root-relative URL to the page's share image */
+	/** Absolute or root-relative URL to the page's share image (default: the site card) */
 	export let image: string = '';
 	/** Alt text for the share image */
 	export let imageAlt: string = '';
@@ -48,8 +48,14 @@
 	// noindex pages (errors) get no canonical.
 	$: canonical = url || (noindex ? '' : canonicalUrl($page.url.pathname));
 	$: fullTitle = siteName ? `${title} - ${siteName}` : title;
+	// static/og-image.png, 1200x630 (tests/unit/share-image-assets.test.ts).
+	const DEFAULT_IMAGE = '/og-image.png';
+	$: shareImage = image || DEFAULT_IMAGE;
+	// Only the default's size is known; a custom image declares its own or none.
+	$: width = imageWidth || (shareImage === DEFAULT_IMAGE ? 1200 : 0);
+	$: height = imageHeight || (shareImage === DEFAULT_IMAGE ? 630 : 0);
 	// Resolve root-relative image paths to absolute URLs for OG/Twitter compliance
-	$: absoluteImage = image && image.startsWith('/') ? `${$page.url.origin}${image}` : image;
+	$: absoluteImage = shareImage.startsWith('/') ? `${$page.url.origin}${shareImage}` : shareImage;
 </script>
 
 <svelte:head>
@@ -78,11 +84,11 @@
 	{#if absoluteImage}
 		<meta property="og:image" content={absoluteImage} />
 		<meta property="og:image:alt" content={imageAlt || title} />
-		{#if imageWidth}
-			<meta property="og:image:width" content={String(imageWidth)} />
+		{#if width}
+			<meta property="og:image:width" content={String(width)} />
 		{/if}
-		{#if imageHeight}
-			<meta property="og:image:height" content={String(imageHeight)} />
+		{#if height}
+			<meta property="og:image:height" content={String(height)} />
 		{/if}
 	{/if}
 	{#if canonical}

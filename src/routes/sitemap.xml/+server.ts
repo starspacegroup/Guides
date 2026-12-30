@@ -2,11 +2,12 @@
  * /sitemap.xml - public pages only, clean URLs (no query strings).
  */
 import { getContentTypes, listContentItems, syncContentTypes } from '$lib/services/cms';
+import { PUBLIC_PAGES } from '$lib/utils/public-routes';
 import { buildSitemapXml, type SitemapEntry } from '$lib/utils/seo';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ platform }) => {
-	const entries: SitemapEntry[] = [{ path: '/' }, { path: '/agents' }, { path: '/privacy' }, { path: '/terms' }];
+	const entries: SitemapEntry[] = PUBLIC_PAGES.map((path) => ({ path }));
 
 	const db = platform?.env?.DB;
 	if (db) {
