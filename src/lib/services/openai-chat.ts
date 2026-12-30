@@ -1,4 +1,5 @@
 import { aiKeySpec, readRecordWithSecret } from '$lib/server/secret-store';
+import { KeyStoreError, OpenAIError } from './openai-errors';
 /**
  * OpenAI Chat Service
  * Handles streaming text chat and realtime voice chat with OpenAI API
@@ -75,45 +76,92 @@ export interface StreamChunk {
 }
 
 /**
- * Get the first enabled OpenAI API key from KV storage
+ * Get the first enabled OpenAI API key from KV storage.
+ * null means none is configured; a key that could not be read throws KeyStoreError.
  */
 export async function getEnabledOpenAIKey(
 	platform: App.Platform,
-	model?: string
+	model?: string,
+	{ voice = false }: { voice?: boolean } = {}
 ): Promise<AIKey | null> {
 	if (model && !CHAT_MODEL_IDS.has(model)) return null;
+	let unreadable = false;
+	let keyIds: string[];
 	try {
-		const keysList = await platform.env.KV.get('ai_keys_list');
-		if (!keysList) {
-			return null;
-		}
+		keyIds = JSON.parse((await platform.env.KV.get('ai_keys_list')) || '[]');
+	} catch (err) {
+		console.error('Failed to get the AI key list:', err);
+		throw new KeyStoreError();
+	}
 
-		const keyIds = JSON.parse(keysList);
-
-		for (const keyId of keyIds) {
+	for (const keyId of keyIds) {
+		try {
 			const found = await readRecordWithSecret<Record<string, unknown>>(
 				platform,
 				`ai_key:${keyId}`,
 				aiKeySpec(keyId)
 			);
-			if (found) {
-				const key = found.record as unknown as AIKey;
-				// Only return OpenAI keys that are enabled
-				if (
-					key.provider === 'openai' &&
-					key.enabled !== false &&
-					key.apiKey &&
-					(!model || getConfiguredChatModels(key).includes(model))
-				) {
-					return key;
-				}
-			}
+			if (!found) continue;
+			const key = found.record as unknown as AIKey;
+			if (key.provider !== 'openai' || key.enabled === false) continue;
+			if (voice && !key.voiceEnabled) continue;
+			if (model && !getConfiguredChatModels(key).includes(model)) continue;
+			if (key.apiKey) return key;
+			if (found.status === 'undecryptable') unreadable = true;
+		} catch (err) {
+			console.error(`Failed to get OpenAI key ${keyId}:`, err);
+			unreadable = true;
 		}
+	}
 
-		return null;
+	if (unreadable) throw new KeyStoreError();
+	return null;
+}
+
+/** Longest wait for OpenAI to answer, and between two chunks of an answer. */
+export const STREAM_IDLE_TIMEOUT_MS = 60_000;
+const SESSION_TIMEOUT_MS = 8_000;
+
+const timedOut = () => new DOMException('OpenAI did not respond in time', 'TimeoutError');
+
+/** `work`, or the signal's reason as soon as it aborts. */
+function unlessAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+	return new Promise<T>((resolve, reject) => {
+		const abort = () => reject(signal.reason);
+		if (signal.aborted) abort();
+		else signal.addEventListener('abort', abort, { once: true });
+		work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+	});
+}
+
+/** fetch with a deadline; no answer at all is reported as status 0. */
+async function callOpenAI(url: string, apiKey: string, body: unknown, signal: AbortSignal) {
+	try {
+		return await unlessAborted(
+			fetch(url, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${apiKey}`
+				},
+				body: JSON.stringify(body),
+				signal
+			}),
+			signal
+		);
 	} catch (err) {
-		console.error('Failed to get OpenAI key:', err);
-		return null;
+		if (signal.aborted) throw signal.reason;
+		throw new OpenAIError('OpenAI request failed', 0, (err as Error).message);
+	}
+}
+
+/** The `error.message` of an OpenAI error body, or the body itself. */
+async function upstreamWords(response: Response): Promise<string> {
+	const text = await response.text?.().catch(() => '');
+	try {
+		return JSON.parse(text || '').error?.message || text || response.statusText || '';
+	} catch {
+		return text || response.statusText || '';
 	}
 }
 
@@ -128,56 +176,93 @@ export async function* streamChatCompletion(
 		model?: string;
 		temperature?: number;
 		maxTokens?: number;
+		/** Aborts the upstream call, for when the client has gone. */
+		signal?: AbortSignal;
+		idleTimeoutMs?: number;
 	} = {}
 ): AsyncGenerator<StreamChunk, void, unknown> {
-	const { model = 'gpt-4o', temperature = 0.7, maxTokens = 2048 } = options;
+	const { model = 'gpt-4o', temperature = 0.7, maxTokens = 2048, signal } = options;
+	const idleTimeoutMs = options.idleTimeoutMs ?? STREAM_IDLE_TIMEOUT_MS;
 
-	const response = await fetch('https://api.openai.com/v1/chat/completions', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${apiKey}`
-		},
-		body: JSON.stringify({
-			model,
-			messages,
-			temperature,
-			max_tokens: maxTokens,
-			stream: true,
-			stream_options: { include_usage: true }
-		})
-	});
+	// An idle deadline, not a total one: a long answer may take minutes.
+	const upstream = new AbortController();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const restartDeadline = () => {
+		clearTimeout(timer);
+		timer = setTimeout(() => upstream.abort(timedOut()), idleTimeoutMs);
+	};
+	const clientGone = () => upstream.abort(signal?.reason);
+	if (signal?.aborted) clientGone();
+	else signal?.addEventListener('abort', clientGone, { once: true });
 
-	if (!response.ok) {
-		throw new Error(`OpenAI API error: ${response.status} ${response.statusText}`);
-	}
+	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+	try {
+		if (upstream.signal.aborted) throw upstream.signal.reason;
+		restartDeadline();
+		const response = await callOpenAI(
+			'https://api.openai.com/v1/chat/completions',
+			apiKey,
+			{
+				model,
+				messages,
+				temperature,
+				max_tokens: maxTokens,
+				stream: true,
+				stream_options: { include_usage: true }
+			},
+			upstream.signal
+		);
 
-	const reader = response.body?.getReader();
-	if (!reader) {
-		throw new Error('No response body');
-	}
+		if (!response.ok) {
+			throw new OpenAIError(
+				`OpenAI API error: ${response.status} ${response.statusText}`,
+				response.status,
+				await unlessAborted(upstreamWords(response), upstream.signal)
+			);
+		}
 
-	const decoder = new TextDecoder();
-	let buffer = '';
+		reader = response.body?.getReader();
+		if (!reader) {
+			throw new Error('No response body');
+		}
 
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) break;
+		const decoder = new TextDecoder();
+		let buffer = '';
+		let complete = false;
 
-		buffer += decoder.decode(value, { stream: true });
-		const lines = buffer.split('\n');
-		buffer = lines.pop() || '';
+		while (true) {
+			restartDeadline();
+			const { done, value } = await unlessAborted(reader.read(), upstream.signal);
+			if (done) break;
 
-		for (const line of lines) {
-			const trimmed = line.trim();
-			if (!trimmed || trimmed === 'data: [DONE]') continue;
-			if (!trimmed.startsWith('data: ')) continue;
+			buffer += decoder.decode(value, { stream: true });
+			const lines = buffer.split('\n');
+			buffer = lines.pop() || '';
 
-			try {
-				const json = JSON.parse(trimmed.slice(6));
+			for (const line of lines) {
+				const trimmed = line.trim();
+				if (trimmed === 'data: [DONE]') {
+					complete = true;
+					continue;
+				}
+				if (!trimmed.startsWith('data: ')) continue;
+
+				let json;
+				try {
+					json = JSON.parse(trimmed.slice(6));
+				} catch (err) {
+					console.error('Failed to parse SSE line:', trimmed, err);
+					continue;
+				}
+
+				if (json.error) {
+					throw new OpenAIError('OpenAI stream error', 500, json.error.message || '');
+				}
+				if (json.choices?.[0]?.finish_reason) complete = true;
 
 				// Check for usage data (comes in the final chunk)
 				if (json.usage) {
+					complete = true;
 					yield {
 						type: 'usage',
 						usage: {
@@ -194,10 +279,16 @@ export async function* streamChatCompletion(
 				if (content) {
 					yield { type: 'content', content };
 				}
-			} catch (err) {
-				console.error('Failed to parse SSE line:', trimmed, err);
 			}
 		}
+
+		if (!complete) {
+			throw new OpenAIError('OpenAI stream ended early', 500, 'the answer was cut off');
+		}
+	} finally {
+		clearTimeout(timer);
+		signal?.removeEventListener('abort', clientGone);
+		reader?.cancel?.().catch(() => {});
 	}
 }
 
@@ -208,25 +299,40 @@ export async function createRealtimeSession(
 	apiKey: string,
 	model: string = 'gpt-4o-realtime-preview-2024-12-17'
 ): Promise<RealtimeSessionResponse> {
-	const response = await fetch('https://api.openai.com/v1/realtime/sessions', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${apiKey}`
-		},
-		body: JSON.stringify({
-			model,
-			voice: 'alloy'
-		})
-	});
+	const deadline = new AbortController();
+	const timer = setTimeout(() => deadline.abort(timedOut()), SESSION_TIMEOUT_MS);
+	try {
+		return await requestRealtimeSession(apiKey, model, deadline.signal);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function requestRealtimeSession(
+	apiKey: string,
+	model: string,
+	signal: AbortSignal
+): Promise<RealtimeSessionResponse> {
+	const response = await callOpenAI(
+		'https://api.openai.com/v1/realtime/sessions',
+		apiKey,
+		{ model, voice: 'alloy' },
+		signal
+	);
 
 	if (!response.ok) {
-		const errorText = await response.text().catch(() => 'Unknown error');
-		console.error('Failed to create realtime session:', response.status, errorText);
-		throw new Error(`Failed to create realtime session: ${response.status} - ${errorText}`);
+		const words = await unlessAborted(upstreamWords(response), signal);
+		console.error('Failed to create realtime session:', response.status, words);
+		throw new OpenAIError(
+			`Failed to create realtime session: ${response.status} - ${words}`,
+			response.status,
+			words
+		);
 	}
 
-	const data = await response.json();
+	const data = (await unlessAborted(response.json(), signal)) as {
+		client_secret?: { value?: string };
+	};
 	if (!data.client_secret?.value) {
 		console.error('Invalid response from realtime sessions API: missing client_secret');
 		throw new Error('Invalid response: missing client_secret');

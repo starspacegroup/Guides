@@ -6,28 +6,30 @@
 
 	$: summary = data.summary;
 	$: traffic = summary.traffic;
-	$: total = traffic.daily.reduce((sum, day) => sum + day.views, 0);
-	$: peak = Math.max(1, ...traffic.daily.map((day) => day.views));
+	$: total = traffic.daily?.reduce((sum, day) => sum + day.views, 0) ?? '—';
+	$: peak = Math.max(1, ...(traffic.daily ?? []).map((day) => day.views));
 	$: lists = [
 		{
 			title: 'Top guides',
-			rows: traffic.topContent.map((c) => [c.title ?? c.contentId, c.views, c.path])
+			rows: traffic.topContent?.map((c) => [c.title ?? c.contentId, c.views, c.path])
 		},
-		{ title: 'Pages', rows: traffic.byPath.map((p) => [p.pathKey, p.views, null]) },
-		{ title: 'Referrers', rows: traffic.referrers.map((r) => [r.referrerHost, r.views, null]) },
-		{ title: 'Countries', rows: traffic.countries.map((c) => [c.country, c.views, null]) },
-		{ title: 'Devices', rows: traffic.audience.devices.map((d) => [d.value, d.views, null]) },
-		{ title: 'Browsers', rows: traffic.audience.browsers.map((d) => [d.value, d.views, null]) },
-		{ title: 'Systems', rows: traffic.audience.os.map((d) => [d.value, d.views, null]) },
-		{ title: 'Languages', rows: traffic.audience.languages.map((d) => [d.value, d.views, null]) }
+		{ title: 'Pages', rows: traffic.byPath?.map((p) => [p.pathKey, p.views, null]) },
+		{ title: 'Referrers', rows: traffic.referrers?.map((r) => [r.referrerHost, r.views, null]) },
+		{ title: 'Countries', rows: traffic.countries?.map((c) => [c.country, c.views, null]) },
+		{ title: 'Devices', rows: traffic.audience.devices?.map((d) => [d.value, d.views, null]) },
+		{ title: 'Browsers', rows: traffic.audience.browsers?.map((d) => [d.value, d.views, null]) },
+		{ title: 'Systems', rows: traffic.audience.os?.map((d) => [d.value, d.views, null]) },
+		{ title: 'Languages', rows: traffic.audience.languages?.map((d) => [d.value, d.views, null]) }
 	];
-	$: classes = traffic.classes
-		? [
-				[TRAFFIC_CLASS_LABELS.human, traffic.classes.human],
-				[TRAFFIC_CLASS_LABELS['likely-bot'], traffic.classes.likelyBot],
-				[TRAFFIC_CLASS_LABELS.bot, traffic.classes.bot]
-			]
-		: [];
+	$: classes = [
+		[TRAFFIC_CLASS_LABELS.human, traffic.classes?.human ?? '—'],
+		[TRAFFIC_CLASS_LABELS['likely-bot'], traffic.classes?.likelyBot ?? '—'],
+		[TRAFFIC_CLASS_LABELS.bot, traffic.classes?.bot ?? '—']
+	];
+	$: incomplete =
+		[...Object.values(summary.totals), traffic.daily, traffic.classes, summary.usage].includes(
+			null
+		) || lists.some((list) => !list.rows);
 
 	let token = '';
 	let tokenError = '';
@@ -67,15 +69,15 @@
 <dl>
 	<div>
 		<dt>Members</dt>
-		<dd>{summary.totals.users}</dd>
+		<dd>{summary.totals.users ?? '—'}</dd>
 	</div>
 	<div>
 		<dt>Published guides</dt>
-		<dd>{summary.totals.published}</dd>
+		<dd>{summary.totals.published ?? '—'}</dd>
 	</div>
 	<div>
 		<dt>Drafts</dt>
-		<dd>{summary.totals.drafts}</dd>
+		<dd>{summary.totals.drafts ?? '—'}</dd>
 	</div>
 	{#each classes as [label, views]}
 		<div>
@@ -83,15 +85,17 @@
 			<dd>{views}</dd>
 		</div>
 	{/each}
-	{#if summary.usage}
-		<div>
-			<dt>Requests today</dt>
-			<dd>{summary.usage.today}</dd>
-		</div>
-	{/if}
+	<div>
+		<dt>Requests today</dt>
+		<dd>{summary.usage?.today ?? '—'}</dd>
+	</div>
 </dl>
 
-{#if traffic.daily.length}
+{#if incomplete}
+	<p role="alert">Some numbers could not be loaded. A dash means unknown, not zero.</p>
+{/if}
+
+{#if traffic.daily?.length}
 	<ol class="bars" aria-label="Views per day">
 		{#each traffic.daily as day (day.day)}
 			<li title={`${day.day}: ${day.views}`}>
@@ -100,13 +104,18 @@
 			</li>
 		{/each}
 	</ol>
-{:else}
+{:else if traffic.daily}
 	<p>No views recorded yet.</p>
 {/if}
 
 <div class="grid">
 	{#each lists as list}
-		{#if list.rows.length}
+		{#if !list.rows}
+			<section>
+				<h2>{list.title}</h2>
+				<p class="hint">—</p>
+			</section>
+		{:else if list.rows.length}
 			<section>
 				<h2>{list.title}</h2>
 				<table>

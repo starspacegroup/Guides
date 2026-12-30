@@ -90,12 +90,24 @@ describe('SharingMeta', () => {
 		expect(ogImage?.getAttribute('content')).toBe('https://example.com/image.png');
 	});
 
-	it('should not render og:image when image is not provided', () => {
+	const content = (property: string) =>
+		document.querySelector(`meta[property="${property}"]`)?.getAttribute('content');
+
+	it('should default og:image to the absolute site card with its size', () => {
 		render(SharingMeta, {
 			props: { title: 'Test' }
 		});
-		const ogImage = document.querySelector('meta[property="og:image"]');
-		expect(ogImage).not.toBeInTheDocument();
+		expect(content('og:image')).toBe('http://localhost/og-image.png');
+		expect(content('og:image:width')).toBe('1200');
+		expect(content('og:image:height')).toBe('630');
+	});
+
+	it('should not claim the default size for another image', () => {
+		render(SharingMeta, {
+			props: { title: 'Test', image: 'https://example.com/image.png' }
+		});
+		expect(content('og:image:width')).toBeUndefined();
+		expect(content('og:image:height')).toBeUndefined();
 	});
 
 	it('should render og:image:alt when image and imageAlt are provided', () => {

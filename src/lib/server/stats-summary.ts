@@ -13,7 +13,8 @@ import type { D1Database } from '@cloudflare/workers-types';
 
 /**
  * The numbers behind /admin/stats and /api/stats/summary, assembled once so the two never disagree.
- * Days are UTC. Every query fails soft: a database missing a migration loses that list only.
+ * Days are UTC. Every query fails soft: a database missing a migration loses that list only. A failed
+ * query is null, never 0 or an empty list, so nobody reads "could not ask" as "there is none".
  */
 
 export const TRAFFIC_WINDOWS = [1, 7, 30, 90] as const;
@@ -34,34 +35,37 @@ export async function loadStatsSummary(
 ) {
 	// "1 day" is today so far (UTC); wider windows include today.
 	const sinceDay = utcDay(new Date(now.getTime() - (trafficWindow - 1) * 86_400_000));
+	const failed = (err: unknown) => {
+		console.error('stats query failed:', err);
+		return null;
+	};
 	const count = (sql: string) =>
 		db
 			.prepare(sql)
 			.first<{ count: number }>()
 			.then((row) => row?.count ?? 0)
-			.catch(() => 0);
-	const none = () => [];
+			.catch(failed);
 
 	const [users, published, drafts, daily, byPath, topContent, referrers, countries] =
 		await Promise.all([
 			count('SELECT COUNT(*) as count FROM users'),
 			count("SELECT COUNT(*) as count FROM content_items WHERE status = 'published'"),
 			count("SELECT COUNT(*) as count FROM content_items WHERE status = 'draft'"),
-			listDailyViews(db, sinceDay).catch(none),
-			listViewsByPath(db, sinceDay).catch(none),
-			listTopContent(db, sinceDay).catch(none),
-			listReferrers(db, sinceDay).catch(none),
-			listCountries(db, sinceDay).catch(none)
+			listDailyViews(db, sinceDay).catch(failed),
+			listViewsByPath(db, sinceDay).catch(failed),
+			listTopContent(db, sinceDay).catch(failed),
+			listReferrers(db, sinceDay).catch(failed),
+			listCountries(db, sinceDay).catch(failed)
 		]);
 	const [os, browsers, devices, languages, classes, usage] = await Promise.all([
-		listDimension(db, 'os', sinceDay).catch(none),
-		listDimension(db, 'browser', sinceDay).catch(none),
-		listDimension(db, 'device', sinceDay).catch(none),
-		listDimension(db, 'language', sinceDay).catch(none),
-		listTrafficSplit(db, sinceDay).catch(() => null),
+		listDimension(db, 'os', sinceDay).catch(failed),
+		listDimension(db, 'browser', sinceDay).catch(failed),
+		listDimension(db, 'device', sinceDay).catch(failed),
+		listDimension(db, 'language', sinceDay).catch(failed),
+		listTrafficSplit(db, sinceDay).catch(failed),
 		getUsage(db, now)
 			.then((u) => ({ ...u, projection: projectUsage(u, now) }))
-			.catch(() => null)
+			.catch(failed)
 	]);
 
 	return {

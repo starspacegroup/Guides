@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '20.18.1'
+  # The first 22.x that has node:sqlite without a flag, which the D1 tests need.
+  NODE_VERSION: '22.13.0'
 
 jobs:
   test:
@@ -20,6 +21,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # check:migrations reads the base branch.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -29,10 +38,25 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Check bindings
+        run: bun run check:bindings
+
+      - name: Check migrations
+        run: bun run check:migrations
+        env:
+          # On a push, origin/main is already the new commit, so compare with the old one.
+          MIGRATIONS_BASE: ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
+
       - name: Type check
         run: bun run check
 
       - name: Run unit tests with coverage gate
         run: bun run test:coverage
+
+      - name: Check theme contrast
+        run: bun run validate:contrast
+
+      - name: Build
+        run: bun run build
 
   # Deployment is handled by Cloudflare Pages Git integration.

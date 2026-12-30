@@ -17,7 +17,7 @@ Cloudflare Pages has one build command, and it runs for the production branch an
 
 - Check the branch inside the migration script, and exit successfully on any branch that is not production.
 - Keep the preview deploy token without D1 write permission.
-- Give previews their own database when they need a schema, through `preview_database_id`.
+- Give previews their own database and KV namespace, under `[env.preview]` in `wrangler.toml`. Bindings are not inherited, so repeat every binding and variable there. `preview_database_id` does not do this: only `wrangler dev` reads it.
 - Cover the guard with a test, so a refactor cannot remove it unnoticed.
 - Make migrations idempotent, so a retried deploy does not fail on the second run.
 
@@ -46,6 +46,7 @@ if (!isLocal && pagesBranch && pagesBranch !== productionBranch) {
 
 ## Gotchas
 
+- With no `[env.preview]` block and no preview bindings in the dashboard, a preview deployment reads and writes the production data, whether or not the build migrates anything.
 - A build that passes on a preview says nothing about the migration, because the preview skipped it. Apply migrations locally before you merge.
 - If the production deploy fails after the migration ran, the schema is ahead of the code. Additive migrations make that safe.
 - Do not use a preview database that is a copy of production with real user data.

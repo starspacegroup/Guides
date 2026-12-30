@@ -21,8 +21,15 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const contentDir = join(root, 'content', 'guides');
 const migrationsDir = join(root, 'migrations');
 
-const [nameArg, titleArg] = process.argv.slice(2);
-if (!nameArg || (nameArg !== '--check' && !/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(nameArg))) {
+const args = process.argv.slice(2);
+const [nameArg, titleArg] = args;
+const validArgs =
+	nameArg === '--check'
+		? args.length === 1
+		: /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(nameArg ?? '') &&
+			args.length <= 2 &&
+			!titleArg?.startsWith('-');
+if (!validArgs) {
 	console.error(
 		'usage: bun scripts/build-guide-seed.ts <snake_case_name> ["Title line"] | --check'
 	);

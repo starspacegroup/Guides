@@ -5,16 +5,12 @@
  * pathname only, so `?tag=` / `?search=` / `?page=` variants all point at the base page.
  */
 
+import { isPrivatePath } from './public-routes';
+
+export { isPrivatePath };
+
 /** The public origin of the site (no trailing slash). */
 export const SITE_ORIGIN = 'https://guides.starspace.group';
-
-/** Path prefixes that must never be advertised to search engines. */
-const PRIVATE_PREFIXES = ['/admin', '/api', '/auth', '/chat', '/profile', '/reset', '/setup'];
-
-/** True when a pathname belongs to a private/admin/auth area. */
-export function isPrivatePath(pathname: string): boolean {
-	return PRIVATE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-}
 
 /**
  * Absolute clean URL for a pathname: origin + pathname, no query, no hash,

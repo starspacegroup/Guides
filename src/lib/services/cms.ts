@@ -45,8 +45,40 @@ function getPreferredGuideItemSort(contentType: ContentTypeParsed): {
 /**
  * Sync content type definitions from the code registry to D1.
  * Inserts new types and updates changed ones. Safe to call on every request.
+ *
+ * Concurrent callers share one run. A run that has not settled within
+ * SYNC_WAIT_MS is abandoned by its waiters, who run their own: the statements
+ * are idempotent, and on Workers the request that owns a shared promise can be
+ * cancelled, which would otherwise leave it pending for ever.
  */
-export async function syncContentTypes(db: D1Database): Promise<void> {
+export function syncContentTypes(db: D1Database): Promise<void> {
+	const shared = syncFlights.get(db);
+	if (shared) return waitForSync(db, shared);
+	const flight = runContentTypeSync(db).finally(() => {
+		if (syncFlights.get(db) === flight) syncFlights.delete(db);
+	});
+	syncFlights.set(db, flight);
+	return flight;
+}
+
+const SYNC_WAIT_MS = 5000;
+const syncFlights = new WeakMap<D1Database, Promise<void>>();
+
+async function waitForSync(db: D1Database, flight: Promise<void>): Promise<void> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const stalled = new Promise<'stalled'>((resolve) => {
+		timer = setTimeout(() => resolve('stalled'), SYNC_WAIT_MS);
+	});
+	try {
+		if ((await Promise.race([flight, stalled])) !== 'stalled') return;
+	} finally {
+		clearTimeout(timer);
+	}
+	if (syncFlights.get(db) === flight) syncFlights.delete(db);
+	await runContentTypeSync(db);
+}
+
+async function runContentTypeSync(db: D1Database): Promise<void> {
 	// Get existing types from DB
 	const existing = await db
 		.prepare(
@@ -85,7 +117,8 @@ export async function syncContentTypes(db: D1Database): Promise<void> {
 				db
 					.prepare(
 						`INSERT INTO content_types (id, slug, name, description, fields, settings, icon, sort_order, is_system, purpose, visibility, submission_policy)
-						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+						 ON CONFLICT(slug) DO NOTHING`
 					)
 					.bind(
 						id,
@@ -148,7 +181,7 @@ export async function syncContentTypes(db: D1Database): Promise<void> {
  */
 export async function getContentTypes(db: D1Database): Promise<ContentTypeParsed[]> {
 	const result = await db
-		.prepare('SELECT * FROM content_types ORDER BY sort_order ASC')
+		.prepare('SELECT * FROM content_types ORDER BY sort_order ASC, id ASC')
 		.all<ContentType>();
 
 	return (result.results || []).map(parseContentType);
@@ -417,7 +450,7 @@ export async function listContentItems(
 	const result = await db
 		.prepare(
 			`SELECT * FROM content_items WHERE ${whereClause}
-			 ORDER BY ${safeSortBy} ${safeSortDir}
+			 ORDER BY ${safeSortBy} ${safeSortDir}, id ASC
 			 LIMIT ? OFFSET ?`
 		)
 		.bind(...params, pageSize, offset)
@@ -566,7 +599,7 @@ export async function getTagsForType(
 	contentTypeId: string
 ): Promise<ContentTagParsed[]> {
 	const result = await db
-		.prepare('SELECT * FROM content_tags WHERE content_type_id = ? ORDER BY name ASC')
+		.prepare('SELECT * FROM content_tags WHERE content_type_id = ? ORDER BY name ASC, id ASC')
 		.bind(contentTypeId)
 		.all<ContentTag>();
 
@@ -610,7 +643,7 @@ export async function getItemTags(db: D1Database, itemId: string): Promise<Conte
 			`SELECT ct.* FROM content_tags ct
 			 INNER JOIN content_item_tags cit ON ct.id = cit.content_tag_id
 			 WHERE cit.content_item_id = ?
-			 ORDER BY ct.name ASC`
+			 ORDER BY ct.name ASC, ct.id ASC`
 		)
 		.bind(itemId)
 		.all<ContentTag>();
@@ -640,7 +673,7 @@ export async function getContentTypeById(
  */
 export async function getAllContentTypeSlugs(db: D1Database): Promise<string[]> {
 	const result = await db
-		.prepare('SELECT slug FROM content_types ORDER BY sort_order ASC')
+		.prepare('SELECT slug FROM content_types ORDER BY sort_order ASC, id ASC')
 		.all<{ slug: string }>();
 
 	return (result.results || []).map((row) => row.slug);

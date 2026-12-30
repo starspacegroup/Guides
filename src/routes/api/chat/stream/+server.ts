@@ -3,6 +3,8 @@ import {
 	getEnabledOpenAIKey,
 	streamChatCompletion
 } from '$lib/services/openai-chat';
+import { buildChatContext, ChatInputError } from '$lib/services/openai-context';
+import { describeOpenAIFailure, KeyStoreError } from '$lib/services/openai-errors';
 import { CHAT_LIMITS, hitLimits, tooManyRequests } from '$lib/server/request-limit';
 import { calculateCost, getModelDisplayName } from '$lib/utils/cost';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -25,8 +27,9 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 
 	try {
 		// Parse request body
-		const body = await request.json();
-		const { messages, model: requestedModel } = body;
+		const body = await request.json().catch(() => null);
+		if (!body) throw error(400, 'Invalid request body');
+		const { messages, model: requestedModel, timeZone } = body;
 
 		// Validate messages
 		if (!Array.isArray(messages) || messages.length === 0) {
@@ -54,23 +57,40 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 					: configuredModels[0]);
 		if (!model) throw error(503, 'No chat models configured');
 
-		// Format messages for OpenAI
-		const formattedMessages = formatMessagesForOpenAI(messages);
+		// Server time context first; client system messages are refused.
+		const formattedMessages = buildChatContext(formatMessagesForOpenAI(messages), timeZone);
+
+		// Aborted when the client goes away, so nobody pays for unread output.
+		const gone = new AbortController();
+		const abort = () => gone.abort(request.signal?.reason);
+		if (request.signal?.aborted) abort();
+		else request.signal?.addEventListener('abort', abort, { once: true });
 
 		// Create a ReadableStream for Server-Sent Events
 		const stream = new ReadableStream({
+			cancel() {
+				gone.abort();
+			},
 			async start(controller) {
 				const encoder = new TextEncoder();
+				const send = (data: string) => {
+					// Nothing can be written once the reader has cancelled.
+					try {
+						controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+					} catch {
+						gone.abort();
+					}
+				};
 
 				try {
 					// Stream chat completion with selected model
 					for await (const chunk of streamChatCompletion(aiKey.apiKey, formattedMessages, {
-						model
+						model,
+						signal: gone.signal
 					})) {
 						if (chunk.type === 'content' && chunk.content) {
 							// Send content as SSE
-							const data = `data: ${JSON.stringify({ content: chunk.content })}\n\n`;
-							controller.enqueue(encoder.encode(data));
+							send(JSON.stringify({ content: chunk.content }));
 						} else if (chunk.type === 'usage' && chunk.usage) {
 							// Calculate cost and send usage data
 							const model = chunk.model || 'gpt-4o';
@@ -80,7 +100,7 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 								chunk.usage.completionTokens
 							);
 
-							const usageData = `data: ${JSON.stringify({
+							const usageData = JSON.stringify({
 								usage: {
 									inputTokens: chunk.usage.promptTokens,
 									outputTokens: chunk.usage.completionTokens,
@@ -88,19 +108,24 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 									model: model,
 									displayName: getModelDisplayName(model)
 								}
-							})}\n\n`;
-							controller.enqueue(encoder.encode(usageData));
+							});
+							send(usageData);
 						}
 					}
 
-					// Send done signal
-					controller.enqueue(encoder.encode('data: [DONE]\n\n'));
 				} catch (err) {
-					console.error('Streaming error:', err);
-					const errorData = `data: ${JSON.stringify({ error: 'Stream failed' })}\n\n`;
-					controller.enqueue(encoder.encode(errorData));
+					if (!gone.signal.aborted) {
+						console.error('Streaming error:', err);
+						send(JSON.stringify({ error: describeOpenAIFailure(err) }));
+					}
 				} finally {
-					controller.close();
+					if (!gone.signal.aborted) send('[DONE]');
+					request.signal?.removeEventListener('abort', abort);
+					try {
+						controller.close();
+					} catch {
+						// Already cancelled by the reader.
+					}
 				}
 			}
 		});
@@ -118,6 +143,8 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 		if (err.status) {
 			throw err;
 		}
+		if (err instanceof ChatInputError) throw error(400, err.message);
+		if (err instanceof KeyStoreError) throw error(503, describeOpenAIFailure(err));
 		throw error(500, 'Failed to stream chat response');
 	}
 }

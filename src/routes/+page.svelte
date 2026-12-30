@@ -3,7 +3,10 @@
 	import type { PublicGuideCollection } from '$lib/cms/types';
 
 	export let data: {
-		guideCollections?: PublicGuideCollection[];
+		guideCollections?: (Omit<PublicGuideCollection, 'publishedCount'> & {
+			publishedCount: number | null;
+		})[];
+		loadFailed?: boolean;
 	} = {};
 
 	const collectionLabels: Record<string, string> = {
@@ -42,19 +45,19 @@
 	$: guideTypes = (data.guideCollections || []).map((guideCollection, index) => ({
 		...guideCollection,
 		label: collectionLabels[guideCollection.icon] ?? 'Guide collection',
-		countLabel: `${guideCollection.publishedCount} published guides`,
+		countLabel: `${guideCollection.publishedCount ?? '—'} published guides`,
 		firstItem: guideCollection.items[0] ?? null,
 		previewItems: guideCollection.items.slice(1, 3),
 		remainingItemCount: Math.max(guideCollection.items.length - 3, 0),
 		accent: accentVariants[index % accentVariants.length]
 	}));
 
+	$: publishedTotal = guideTypes.some((guideType) => guideType.publishedCount === null)
+		? null
+		: guideTypes.reduce((total, guideType) => total + (guideType.publishedCount ?? 0), 0);
 	$: libraryStats = [
 		pluralize(guideTypes.length, 'live collection'),
-		pluralize(
-			guideTypes.reduce((total, guideType) => total + guideType.publishedCount, 0),
-			'published guide'
-		)
+		publishedTotal === null ? '— published guides' : pluralize(publishedTotal, 'published guide')
 	];
 </script>
 
@@ -127,7 +130,7 @@
 				<p class="section-title">Guide Collections</p>
 			</div>
 
-			{#if guideTypes.length > 0}
+			{#if guideTypes.length > 0 && !data.loadFailed}
 				<ul class="section-stats" aria-label="Collection overview">
 					{#each libraryStats as stat}
 						<li>{stat}</li>
@@ -136,7 +139,11 @@
 			{/if}
 		</div>
 
-		{#if guideTypes.length > 0}
+		{#if data.loadFailed}
+			<p class="panel-copy" role="alert">
+				The guide collections could not be loaded. Reload the page to try again.
+			</p>
+		{:else if guideTypes.length > 0}
 			<div class="card-grid">
 				{#each guideTypes as guideType}
 					<article class={`guide-card ${guideType.accent}`}>

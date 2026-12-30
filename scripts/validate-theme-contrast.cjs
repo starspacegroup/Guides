@@ -1,30 +1,20 @@
 /**
  * Theme Contrast Validation Script
  * Validates that all theme colors meet WCAG AA standards
- * Run via: npm run validate:contrast
+ * Run via: bun run validate:contrast (bun, because it requires a .ts file)
  */
 
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { validateThemeContrast } = require('../src/lib/utils/contrast.ts');
+const { parseThemes } = require('./theme-css.cjs');
 
-// Define themes from app.css
-const themes = {
-  light: {
-    background: '#ffffff',
-    text: '#1a1a1a',
-    primary: '#0066cc',
-    surface: '#f8f9fa',
-    textSecondary: '#5a6169',
-    border: '#dee2e6',
-  },
-  dark: {
-    background: '#0a0a0a',
-    text: '#f8f9fa',
-    primary: '#3b82f6',
-    surface: '#1a1a1a',
-    textSecondary: '#adb5bd',
-    border: '#3a3a3a',
-  },
-};
+if (process.argv.length > 2) {
+  console.error('usage: bun scripts/validate-theme-contrast.cjs');
+  process.exit(2);
+}
+
+const themes = parseThemes(readFileSync(join(__dirname, '../src/app.css'), 'utf8'));
 
 let hasErrors = false;
 

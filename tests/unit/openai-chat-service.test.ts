@@ -347,6 +347,10 @@ describe('OpenAI Chat Service', () => {
 									'data: {"choices":[{"delta":{"content":" world"}}]}\n\n'
 								)
 							})
+							.mockResolvedValueOnce({
+								done: false,
+								value: new TextEncoder().encode('data: [DONE]\n\n')
+							})
 							.mockResolvedValueOnce({ done: true, value: undefined })
 					})
 				}
@@ -434,7 +438,7 @@ describe('OpenAI Chat Service', () => {
 			expect(result).toBeNull();
 		});
 
-		it('should handle KV read errors gracefully', async () => {
+		it('should report KV read errors, not "no key configured"', async () => {
 			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 			const mockKV = {
 				get: vi.fn().mockRejectedValue(new Error('KV error'))
@@ -443,9 +447,9 @@ describe('OpenAI Chat Service', () => {
 			const platform = { env: { KV: mockKV } };
 
 			const { getEnabledOpenAIKey } = await import('$lib/services/openai-chat');
-			const result = await getEnabledOpenAIKey(platform as any);
-
-			expect(result).toBeNull();
+			await expect(getEnabledOpenAIKey(platform as any)).rejects.toThrow(
+				'Could not read the AI key settings'
+			);
 			expect(consoleSpy).toHaveBeenCalled();
 
 			consoleSpy.mockRestore();

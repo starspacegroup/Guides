@@ -27,12 +27,15 @@ Public pages work with no further setup. Sign-in needs your own OAuth app: copy
 
 ## Check your work
 
-Run these before you send a change. CI runs the first two.
+Run these before you send a change. CI runs all of them. Tests need Node 22.13 or newer.
 
 ```bash
+bun run check:bindings     # Cloudflare ids in wrangler.toml
+bun run check:migrations   # nothing on origin/main was edited
 bun run check              # types
 bun run test:coverage      # tests, 95% floor
-bun run validate:contrast  # only if you changed colours
+bun run validate:contrast  # theme colours
+bun run build              # production build
 ```
 
 ## Send it

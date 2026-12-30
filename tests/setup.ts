@@ -85,8 +85,8 @@ globalThis.IntersectionObserver = class IntersectionObserver {
 	disconnect() {}
 } as any;
 
-// Mock matchMedia
-Object.defineProperty(window, 'matchMedia', {
+// Mock matchMedia (absent in suites that run in the node environment)
+if (typeof window !== 'undefined') Object.defineProperty(window, 'matchMedia', {
 	writable: true,
 	value: (query: string) => ({
 		matches: false,

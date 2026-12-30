@@ -1,4 +1,9 @@
 import { createRealtimeSession, getEnabledOpenAIKey } from '$lib/services/openai-chat';
+import {
+	describeOpenAIFailure,
+	KeyStoreError,
+	OpenAIError
+} from '$lib/services/openai-errors';
 import { hitLimits, tooManyRequests, VOICE_LIMITS } from '$lib/server/request-limit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { error, json } from '@sveltejs/kit';
@@ -19,8 +24,10 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 	}
 
 	try {
-		// Get enabled OpenAI key
-		const aiKey = await getEnabledOpenAIKey(platform!);
+		// A key with voice on, wherever it is in the list; else any key, to tell 403 from 503.
+		const aiKey =
+			(await getEnabledOpenAIKey(platform!, undefined, { voice: true })) ??
+			(await getEnabledOpenAIKey(platform!));
 		if (!aiKey) {
 			throw error(503, 'No OpenAI API key configured');
 		}
@@ -42,9 +49,12 @@ export async function POST({ request, platform, locals }: RequestEvent) {
 		});
 	} catch (err: any) {
 		console.error('Voice session error:', err);
-		console.error('Error details:', err.message, err.status);
 		if (err.status) {
 			throw err;
+		}
+		if (err instanceof KeyStoreError) throw error(503, describeOpenAIFailure(err));
+		if (err instanceof OpenAIError || err.name === 'TimeoutError') {
+			throw error(502, describeOpenAIFailure(err));
 		}
 		throw error(500, 'Failed to create voice session');
 	}

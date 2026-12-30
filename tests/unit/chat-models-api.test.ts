@@ -281,103 +281,17 @@ describe('Chat Models API', () => {
 		expect(data.models).toHaveLength(3);
 	});
 
-	it('should handle getEnabledModels error gracefully and return empty array', async () => {
+	it('should answer 503, not an empty list, when KV cannot be read', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
 		const event = {
-			platform: {
-				env: {
-					KV: {
-						get: vi.fn().mockRejectedValue(new Error('KV error in getEnabledModels'))
-					}
-				}
-			},
+			platform: { env: { KV: { get: vi.fn().mockRejectedValue(new Error('KV error')) } } },
 			locals: { user: { id: '1', name: 'Test' } }
 		};
 
-		const response = await GET(event as unknown as Parameters<typeof GET>[0]);
-		const data = await response.json();
-
-		expect(data.models).toEqual([]);
-		expect(data.defaultModel).toBe(null);
-
+		await expect(GET(event as unknown as Parameters<typeof GET>[0])).rejects.toMatchObject({
+			status: 503
+		});
 		consoleSpy.mockRestore();
-	});
-
-	it('should return 500 when unexpected error occurs in GET handler', async () => {
-		// Create an event that will trigger an error after auth and KV checks pass
-		// But before returning the response
-		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-		// Create a getter that throws on the first access to models to trigger the main catch block
-		const mockKV = {
-			get: vi.fn().mockImplementation((key: string) => {
-				if (key === 'ai_keys_list') {
-					return Promise.resolve(JSON.stringify(['key1']));
-				}
-				// Return valid key data but this will trigger processing in main block
-				return Promise.resolve(
-					JSON.stringify({
-						id: 'key1',
-						provider: 'openai',
-						enabled: true,
-						models: ['gpt-4o']
-					})
-				);
-			})
-		};
-
-		// Since getEnabledModels catches errors internally, we need a different approach
-		// Let's just test that the error path returns empty array when getEnabledModels fails
-		const event = {
-			platform: {
-				env: {
-					KV: {
-						get: vi.fn().mockRejectedValue(new Error('KV error'))
-					}
-				}
-			},
-			locals: { user: { id: '1', name: 'Test' } }
-		};
-
-		const response = await GET(event as unknown as Parameters<typeof GET>[0]);
-		const data = await response.json();
-
-		expect(data.models).toEqual([]);
-		expect(data.defaultModel).toBe(null);
-
-		consoleSpy.mockRestore();
-	});
-
-	it('should re-throw errors with status property', async () => {
-		const httpError = new Error('Bad Request') as Error & { status: number };
-		httpError.status = 400;
-
-		// Create an event where the error occurs after getEnabledModels (in the main try block)
-		const event = {
-			platform: {
-				env: {
-					KV: {
-						get: vi.fn().mockImplementation((key: string) => {
-							if (key === 'ai_keys_list') {
-								return Promise.resolve(JSON.stringify(['key1']));
-							}
-							if (key === 'ai_key:key1') {
-								throw httpError;
-							}
-							return Promise.resolve(null);
-						})
-					}
-				}
-			},
-			locals: { user: { id: '1', name: 'Test' } }
-		};
-
-		// Since getEnabledModels catches errors internally and returns [],
-		// the GET handler won't throw but will return empty models
-		const response = await GET(event as unknown as Parameters<typeof GET>[0]);
-		const data = await response.json();
-		expect(data.models).toEqual([]);
 	});
 
 	it('should handle keys with empty models array', async () => {
