@@ -1434,7 +1434,7 @@
 
 	.item-card {
 		display: grid;
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--spacing-md);
 		padding: var(--spacing-md);
 		border: 1px solid var(--color-border);
@@ -1623,7 +1623,7 @@
 		}
 
 		.item-meta {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 
 		.item-actions {

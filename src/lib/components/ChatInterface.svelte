@@ -1130,7 +1130,8 @@
 	}
 
 	.unified-input-area {
-		padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
+		padding: var(--spacing-md) var(--spacing-lg);
+		padding-bottom: max(var(--spacing-lg), env(safe-area-inset-bottom));
 		border-top: 1px solid var(--color-border);
 		background: var(--color-surface);
 		backdrop-filter: blur(12px);
@@ -1373,7 +1374,8 @@
 		}
 
 		.unified-input-area {
-			padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+			padding: var(--spacing-sm) var(--spacing-md);
+			padding-bottom: max(var(--spacing-md), env(safe-area-inset-bottom));
 		}
 
 		.chat-messages {

@@ -132,8 +132,8 @@
 	/* Fixed variant - bottom right corner */
 	.theme-switcher.fixed {
 		position: fixed;
-		bottom: var(--spacing-lg);
-		right: var(--spacing-lg);
+		bottom: max(var(--spacing-lg), env(safe-area-inset-bottom));
+		right: max(var(--spacing-lg), env(safe-area-inset-right));
 		width: 48px;
 		height: 48px;
 		border-radius: 50%;

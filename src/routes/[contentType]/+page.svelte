@@ -498,14 +498,14 @@
 
 	@media (min-width: 640px) {
 		.cms-default-item {
-			grid-template-columns: 200px 1fr;
+			grid-template-columns: 200px minmax(0, 1fr);
 			align-items: center;
 		}
 	}
 
 	@media (min-width: 768px) {
 		.cms-blog-grid {
-			grid-template-columns: repeat(2, 1fr);
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 
@@ -521,14 +521,14 @@
 		}
 
 		.cms-blog-grid {
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 			gap: clamp(var(--spacing-xl), 2.5vw, 2.5rem);
 		}
 	}
 
 	@media (min-width: 1400px) {
 		.cms-blog-grid {
-			grid-template-columns: repeat(4, 1fr);
+			grid-template-columns: repeat(4, minmax(0, 1fr));
 		}
 	}
 

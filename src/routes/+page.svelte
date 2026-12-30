@@ -223,7 +223,7 @@
 
 	.hero {
 		display: grid;
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--spacing-md);
 		padding: var(--spacing-lg);
 		border: 1px solid var(--color-border);
@@ -512,7 +512,7 @@
 
 	.card-grid {
 		display: grid;
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--spacing-md);
 	}
 

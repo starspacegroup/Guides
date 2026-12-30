@@ -1073,7 +1073,7 @@
 	/* ─── Form Fields ───────────────────────────────────────────────────────── */
 	.form-grid {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--spacing-md);
 	}
 
@@ -1255,7 +1255,7 @@
 		}
 
 		.form-grid {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 
 		.modal-overlay {

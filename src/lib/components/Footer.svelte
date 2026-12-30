@@ -104,6 +104,7 @@
 		background-color: var(--color-surface);
 		border-top: 1px solid var(--color-border);
 		padding: var(--spacing-2xl) var(--spacing-md);
+		padding-bottom: max(var(--spacing-2xl), env(safe-area-inset-bottom));
 	}
 
 	.footer-container {
@@ -113,7 +114,7 @@
 
 	.footer-content {
 		display: grid;
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--spacing-2xl);
 		margin-bottom: var(--spacing-2xl);
 	}
@@ -266,6 +267,7 @@
 	@media (min-width: 768px) {
 		.footer {
 			padding: var(--spacing-2xl) var(--spacing-xl);
+			padding-bottom: max(var(--spacing-2xl), env(safe-area-inset-bottom));
 		}
 
 		.footer-content {
@@ -286,7 +288,7 @@
 		}
 
 		.footer-nav {
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 </style>

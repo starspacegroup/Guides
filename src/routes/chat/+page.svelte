@@ -66,7 +66,8 @@
 
 <style>
 	.chat-page-container {
-		height: calc(100vh - 64px);
+		height: calc(100vh - 64px - env(safe-area-inset-top));
+		height: calc(100svh - 64px - env(safe-area-inset-top));
 		width: 100%;
 		display: flex;
 		overflow: hidden;
@@ -111,7 +112,8 @@
 
 	@media (max-width: 768px) {
 		.chat-page-container {
-			height: calc(100vh - 56px);
+			height: calc(100vh - 56px - env(safe-area-inset-top));
+			height: calc(100svh - 56px - env(safe-area-inset-top));
 		}
 
 		.sidebar-toggle {

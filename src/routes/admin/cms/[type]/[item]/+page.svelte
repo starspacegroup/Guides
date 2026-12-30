@@ -336,6 +336,7 @@
 		display: grid;
 		gap: var(--spacing-md);
 		min-height: 100vh;
+		min-height: 100svh;
 		width: 100%;
 		padding: var(--spacing-lg) var(--spacing-2xl) var(--spacing-2xl);
 		background:
@@ -451,6 +452,7 @@
 	.editor-app__main {
 		grid-template-rows: auto minmax(0, 1fr);
 		min-height: calc(100vh - 16rem);
+		min-height: calc(100svh - 16rem);
 	}
 
 	.editor-app__inspector {

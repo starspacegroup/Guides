@@ -513,6 +513,7 @@
 		inset: 0;
 		width: 100vw;
 		min-height: 100dvh;
+		min-height: 100svh;
 		background: var(--color-surface);
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -529,6 +530,7 @@
 		display: flex;
 		flex-direction: column;
 		min-height: 100dvh;
+		min-height: 100svh;
 		width: 100%;
 		background: var(--color-surface);
 	}
@@ -552,6 +554,7 @@
 		align-items: center;
 		justify-content: center;
 		min-height: calc(100dvh - 72px);
+		min-height: calc(100svh - 72px);
 		padding: var(--spacing-xl) var(--spacing-lg)
 			calc(var(--spacing-2xl) + env(safe-area-inset-bottom));
 	}
