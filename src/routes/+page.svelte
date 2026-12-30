@@ -251,9 +251,9 @@
 
 	h1 {
 		margin: 0;
-		font-size: clamp(1.85rem, 9vw, 3.25rem);
+		font-size: clamp(1.75rem, 7.5vw, 3rem);
 		line-height: 1.05;
-		max-width: 12ch;
+		max-width: 18ch;
 	}
 
 	.lede {
@@ -843,8 +843,8 @@
 		}
 
 		h1 {
-			font-size: clamp(3rem, 4.4vw, 4.8rem);
-			max-width: 10ch;
+			font-size: clamp(2.5rem, 3.4vw, 3.6rem);
+			max-width: 18ch;
 		}
 
 		.lede {

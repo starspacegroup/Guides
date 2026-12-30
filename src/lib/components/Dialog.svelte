@@ -162,10 +162,13 @@
 		background: var(--color-overlay);
 		box-shadow: none;
 		display: flex;
-		align-items: center;
-		justify-content: center;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		z-index: 1000;
+	}
+
+	/* Centres the panel, and keeps the top of a tall one reachable. */
+	.app-dialog > :global(*) {
+		margin: auto;
 	}
 </style>
