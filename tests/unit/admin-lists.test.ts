@@ -51,7 +51,7 @@ describe('content list', () => {
 			keepFocus: true,
 			noScroll: true
 		});
-		const status = view.getByRole<HTMLSelectElement>('combobox', { name: 'Filter by status' });
+		const status = (view.getByRole('combobox', { name: 'Filter by status' }) as HTMLSelectElement);
 		status.querySelector<HTMLOptionElement>('[value="published"]')!.selected = true;
 		await fireEvent.change(status);
 		await vi.advanceTimersByTimeAsync(0);

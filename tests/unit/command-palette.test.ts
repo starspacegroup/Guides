@@ -32,7 +32,7 @@ async function setup(props: Record<string, unknown> = {}) {
 	const view = render(CommandPalette, { props: { show: false, guideCollections, ...props } });
 	await tick();
 	const palette = () => view.container.querySelector('[data-command-palette]');
-	const input = () => view.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+	const input = () => (view.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 	const labels = () =>
 		[...view.container.querySelectorAll('[role="option"] .command-label')].map((el) =>
 			el.textContent!.replace('✓ Active', '').trim()

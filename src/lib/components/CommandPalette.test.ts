@@ -57,14 +57,14 @@ describe('CommandPalette', () => {
 
 	it('should display search input with AI prompt when providers are available', () => {
 		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 		expect(input).toBeTruthy();
 		expect(input.placeholder).toBe('Search commands or ask AI anything...');
 	});
 
 	it('should display search input without AI prompt when providers are not available', () => {
 		render(CommandPalette, { props: { show: true, hasAIProviders: false } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 		expect(input).toBeTruthy();
 		expect(input.placeholder).toBe('Search/Commands');
 	});
@@ -106,7 +106,7 @@ describe('CommandPalette', () => {
 
 	it('should filter commands based on search query', async () => {
 		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		await fireEvent.input(input, { target: { value: 'chat' } });
 
@@ -124,7 +124,7 @@ describe('CommandPalette', () => {
 		render(CommandPalette, {
 			props: { show: true, hasAIProviders: true, guideCollections }
 		});
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		await fireEvent.input(input, { target: { value: 'signin' } });
 
@@ -147,7 +147,7 @@ describe('CommandPalette', () => {
 		render(CommandPalette, {
 			props: { show: true, hasAIProviders: true, guideCollections }
 		});
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		await fireEvent.input(input, { target: { value: 'toggle' } });
 
@@ -280,7 +280,7 @@ describe('CommandPalette', () => {
 
 	it('should focus search input when shown', () => {
 		render(CommandPalette, { props: { show: true } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		// Note: focus() is called but jsdom doesn't fully support it
 		// In real browser, this would work
@@ -305,7 +305,7 @@ describe('CommandPalette', () => {
 	it('should send query to AI chat when Enter is pressed with no matching commands and AI is enabled', async () => {
 		const { goto } = await import('$app/navigation');
 		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		// Type a query that doesn't match any commands
 		input.value = 'explain quantum physics';
@@ -329,7 +329,7 @@ describe('CommandPalette', () => {
 		const { goto } = await import('$app/navigation');
 		vi.clearAllMocks();
 		render(CommandPalette, { props: { show: true, hasAIProviders: false } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		// Type a query that doesn't match any commands
 		input.value = 'explain quantum physics';
@@ -346,7 +346,7 @@ describe('CommandPalette', () => {
 	it('should send query to AI chat when clicking the no-results option and AI is enabled', async () => {
 		const { goto } = await import('$app/navigation');
 		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		// Type a query that doesn't match any commands
 		input.value = 'write a poem';
@@ -365,7 +365,7 @@ describe('CommandPalette', () => {
 
 	it('should not show AI chat fallback when AI is disabled', async () => {
 		const { container } = render(CommandPalette, { props: { show: true, hasAIProviders: false } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		// Type a query that doesn't match any commands
 		input.value = 'write a poem';
@@ -397,7 +397,7 @@ describe('CommandPalette', () => {
 	it('should trim whitespace from query before sending to AI chat', async () => {
 		const { goto } = await import('$app/navigation');
 		render(CommandPalette, { props: { show: true, hasAIProviders: true } });
-		const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+		const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 		// Type a query with whitespace
 		input.value = '  hello world  ';
@@ -517,7 +517,7 @@ describe('CommandPalette', () => {
 
 		it('should filter theme commands by search query', async () => {
 			render(CommandPalette, { props: { show: true } });
-			const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search commands' });
+			const input = (screen.getByRole('combobox', { name: 'Search commands' }) as HTMLInputElement);
 
 			await fireEvent.input(input, { target: { value: 'light' } });
 

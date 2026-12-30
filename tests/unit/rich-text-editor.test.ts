@@ -120,7 +120,7 @@ describe('RichTextEditor', () => {
 
     await fireEvent.click(screen.getByRole('tab', { name: /markdown/i }));
 
-    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /markdown source$/ });
+    const source = (screen.getByRole('textbox', { name: /markdown source$/ }) as HTMLTextAreaElement);
     expect(source.value).toContain('## Heading');
     expect(source.value).toContain('Paragraph');
     expect(source.value).toContain('![Diagram](https://example.com/diagram.png)');
@@ -193,7 +193,7 @@ describe('RichTextEditor', () => {
     });
     await fireEvent.click(screen.getByRole('tab', { name: /markdown/i }));
 
-    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /markdown source$/ });
+    const source = (screen.getByRole('textbox', { name: /markdown source$/ }) as HTMLTextAreaElement);
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/cms/uploads',
       expect.objectContaining({
@@ -243,7 +243,7 @@ describe('RichTextEditor', () => {
     await fireEvent.click(screen.getByRole('button', { name: /code block/i }));
     await fireEvent.click(screen.getByRole('tab', { name: /markdown/i }));
 
-    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /markdown source$/ });
+    const source = (screen.getByRole('textbox', { name: /markdown source$/ }) as HTMLTextAreaElement);
     await waitFor(() => {
       expect(source.value).toContain('![Cover image](https://example.com/photo.png "System diagram")');
       expect(source.value).toContain('| Column 1 | Column 2 |');
