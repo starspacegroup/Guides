@@ -1,43 +1,63 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createOAuthTransaction } from '$lib/utils/oauth-state';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	consumeOAuthTransaction,
+	createOAuthTransaction,
+	verifyOAuthTransaction
+} from '$lib/utils/oauth-state';
+import { createSqliteD1, sqliteAvailable } from '../helpers/sqlite-d1';
+import { count, earlierToday } from '../helpers/users';
 
-function database(first: unknown = null) {
-	const statement = { bind: vi.fn(), first: vi.fn().mockResolvedValue(first), run: vi.fn() };
-	statement.bind.mockReturnValue(statement);
-	const db = { prepare: vi.fn().mockReturnValue(statement) } as any;
-	return { db, statement, sql: () => db.prepare.mock.calls.map(([query]: [string]) => query) };
-}
+describe.skipIf(!sqliteAvailable)('OAuth transactions', () => {
+	let DB: ReturnType<typeof createSqliteD1>;
+	beforeEach(() => {
+		DB = createSqliteD1();
+	});
 
-describe('OAuth transaction retention', () => {
+	const start = () => createOAuthTransaction(DB, 'github', 'login', undefined, undefined, 'secret');
+	const jar = (cookie: string) => ({ get: () => cookie, delete: vi.fn() });
+	const expire = (at: string) =>
+		DB.prepare('UPDATE oauth_transactions SET expires_at = ?').bind(at).run();
+	const rows = () => count(DB, 'SELECT COUNT(*) c FROM oauth_transactions');
+
+	it('accepts a fresh transaction once', async () => {
+		const { state, cookie } = await start();
+		const use = () => consumeOAuthTransaction(DB, 'github', state, jar(cookie), 'secret');
+		expect(await verifyOAuthTransaction(DB, 'github', state, jar(cookie), 'secret')).not.toBeNull();
+		expect(await use()).not.toBeNull();
+		expect(await use()).toBeNull();
+	});
+
+	it.each([
+		['long ago', () => '2000-01-01T00:00:00.000Z'],
+		['earlier today', earlierToday]
+	])('refuses a transaction that expired %s', async (_name, at) => {
+		const { state, cookie } = await start();
+		await expire(at());
+		expect(await verifyOAuthTransaction(DB, 'github', state, jar(cookie), 'secret')).toBeNull();
+		expect(await consumeOAuthTransaction(DB, 'github', state, jar(cookie), 'secret')).toBeNull();
+	});
+
 	it('drops consumed and expired rows when a new transaction is issued', async () => {
-		const { db, sql } = database();
-		await createOAuthTransaction(db, 'github', 'login', undefined, undefined, 'secret');
-		const prune = sql().find((query: string) => query.startsWith('DELETE FROM oauth_transactions'));
-		expect(prune).toBeTruthy();
-		expect(prune).toContain('consumed_at IS NOT NULL');
-		expect(prune).toContain('datetime(expires_at) <= CURRENT_TIMESTAMP');
+		const spent = await start();
+		await consumeOAuthTransaction(DB, 'github', spent.state, jar(spent.cookie), 'secret');
+		await start();
+		await expire(earlierToday());
+		const live = await start();
+		expect(await rows()).toBe(1);
+		expect(
+			await verifyOAuthTransaction(DB, 'github', live.state, jar(live.cookie), 'secret')
+		).not.toBeNull();
 	});
 
 	it('issues the transaction even when pruning fails', async () => {
-		const statement = {
-			bind: vi.fn(),
-			run: vi
-				.fn()
-				.mockRejectedValueOnce(new Error('prune failed'))
-				.mockResolvedValue({ success: true })
-		};
-		statement.bind.mockReturnValue(statement);
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-
-		const issued = await createOAuthTransaction(
-			{ prepare: vi.fn().mockReturnValue(statement) } as any,
-			'github',
-			'login',
-			undefined,
-			undefined,
-			'secret'
+		await start();
+		await expire(earlierToday());
+		await DB.exec(
+			"CREATE TRIGGER no_prune BEFORE DELETE ON oauth_transactions BEGIN SELECT RAISE(ABORT, 'no'); END"
 		);
-		expect(issued.state).toBeTruthy();
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const issued = await start();
 		expect(issued.cookie).toBeTruthy();
+		expect(await rows()).toBe(2);
 	});
 });

@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createSqliteD1, sqliteAvailable } from '../helpers/sqlite-d1';
+import { addUser } from '../helpers/users';
 import {
-	cleanupExpiredSessions,
 	createSession,
 	createUser,
 	deleteSession,
@@ -16,55 +17,40 @@ import {
 	verifySignedValue
 } from '$lib/utils/session';
 
-function database(first: unknown = null) {
-	const statement = {
-		bind: vi.fn(),
-		first: vi.fn().mockResolvedValue(first),
-		run: vi.fn().mockResolvedValue({ success: true })
-	};
-	statement.bind.mockReturnValue(statement);
-	return { db: { prepare: vi.fn().mockReturnValue(statement) } as any, statement };
-}
+describe.skipIf(!sqliteAvailable)('database sessions', () => {
+	let DB: ReturnType<typeof createSqliteD1>;
+	beforeEach(() => {
+		DB = createSqliteD1();
+	});
 
-describe('database sessions', () => {
-	it('creates users and rejects an empty insert result', async () => {
-		const found = { id: 'user', email: 'u@example.com' };
-		const success = database(found);
-		expect(await createUser(success.db, found.email)).toBe(found);
-		expect(success.statement.bind).toHaveBeenCalledWith(expect.any(String), found.email, null);
-		await expect(createUser(database().db, found.email, 'User')).rejects.toThrow(
+	it('creates a user and finds it by email and by id', async () => {
+		const user = await createUser(DB, 'u@example.com', 'User');
+		expect(await findUserByEmail(DB, 'u@example.com')).toMatchObject({ id: user.id });
+		expect(await findUserById(DB, user.id)).toMatchObject({ email: 'u@example.com' });
+		expect(await findUserByEmail(DB, "u@example.com' OR '1'='1")).toBeNull();
+		await expect(createUser(DB, 'u@example.com')).rejects.toThrow(/UNIQUE/);
+	});
+
+	it('rejects an insert that returns no row', async () => {
+		const empty = { prepare: () => ({ bind: () => ({ first: async () => null }) }) };
+		await expect(createUser(empty as any, 'u@example.com')).rejects.toThrow(
 			'Failed to create user'
 		);
 	});
 
-	it('finds users through parameterized statements', async () => {
-		const byEmail = database({ id: 'email' });
-		const byId = database({ id: 'id' });
-		expect(await findUserByEmail(byEmail.db, 'u@example.com')).toEqual({ id: 'email' });
-		expect(byEmail.statement.bind).toHaveBeenCalledWith('u@example.com');
-		expect(await findUserById(byId.db, 'id')).toEqual({ id: 'id' });
+	it('stores only a digest, and deletion by token ends the session', async () => {
+		await addUser(DB, 'ann');
+		const session = await createSession(DB, 'ann', 1);
+		const stored = await DB.prepare('SELECT id FROM sessions').first<{ id: string }>();
+		expect(stored!.id).toBe(await hashSessionToken(session.token));
+		expect(stored!.id).not.toBe(session.token);
+		expect(await findValidSession(DB, stored!.id)).toBeNull();
+		await deleteSession(DB, session.token);
+		expect(await findValidSession(DB, session.token)).toBeNull();
 	});
 
-	it('stores only a digest and hashes lookup and deletion tokens', async () => {
-		const created = database();
-		const session = await createSession(created.db, 'user', 1);
-		expect(session.token).not.toBe(session.id);
-		expect(session.id).toBe(await hashSessionToken(session.token));
-		expect(created.statement.bind).toHaveBeenCalledWith(
-			session.id,
-			'user',
-			session.expires_at.toISOString()
-		);
-
-		const found = database({ user_id: 'user' });
-		expect(await findValidSession(found.db, session.token)).toEqual({ user_id: 'user' });
-		expect(found.statement.bind).toHaveBeenCalledWith(session.id);
-		const deleted = database();
-		await deleteSession(deleted.db, session.token);
-		expect(deleted.statement.bind).toHaveBeenCalledWith(session.id);
-		const cleaned = database();
-		await cleanupExpiredSessions(cleaned.db);
-		expect(cleaned.statement.run).toHaveBeenCalledOnce();
+	it('refuses a session for a user that does not exist', async () => {
+		await expect(createSession(DB, 'nobody')).rejects.toThrow(/FOREIGN KEY/);
 	});
 });
 

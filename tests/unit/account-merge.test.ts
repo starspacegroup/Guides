@@ -1,249 +1,72 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mergeAccounts } from '$lib/services/account-merge';
+import { createSqliteD1, sqliteAvailable } from '../helpers/sqlite-d1';
+import { addUser, count } from '../helpers/users';
 
-/**
- * Tests for Account Merging
- * TDD: Testing that when a social account is already linked to another user,
- * the accounts should be merged seamlessly instead of showing an error.
- */
+// Sessions and admin rights across a merge are covered in session-revocation.test.ts.
+describe.skipIf(!sqliteAvailable)('mergeAccounts keeps what the retired account made', () => {
+	let DB: ReturnType<typeof createSqliteD1>;
+	const run = (sql: string, ...values: unknown[]) =>
+		DB.prepare(sql)
+			.bind(...values)
+			.run();
+	const all = async (sql: string) => (await DB.prepare(sql).all()).results;
 
-describe('Account Merge Service', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		vi.resetModules();
-	});
-
-	describe('mergeAccounts', () => {
-		it('should transfer all oauth_accounts from source user to target user', async () => {
-			const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-
-			const mockBatchResults = { success: true };
-			const mockPrepare = vi.fn().mockReturnValue({
-				bind: vi.fn().mockReturnValue({
-					run: vi.fn().mockResolvedValue({}),
-					first: vi.fn().mockResolvedValue({ is_admin: 0 })
-				})
-			});
-			const mockBatch = vi.fn().mockResolvedValue(mockBatchResults);
-
-			const mockDB = {
-				prepare: mockPrepare,
-				batch: mockBatch
-			};
-
-			await mergeAccounts(mockDB as any, 'source-user-id', 'target-user-id');
-
-			// Verify oauth_accounts are transferred
-			expect(mockPrepare).toHaveBeenCalledWith(
-				'UPDATE oauth_accounts SET user_id = ? WHERE user_id = ?'
-			);
-		});
-
-		it('should transfer all chat_messages from source user to target user', async () => {
-			const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-
-			const mockBatchResults = { success: true };
-			const mockPrepare = vi.fn().mockReturnValue({
-				bind: vi.fn().mockReturnValue({
-					run: vi.fn().mockResolvedValue({}),
-					first: vi.fn().mockResolvedValue({ is_admin: 0 })
-				})
-			});
-			const mockBatch = vi.fn().mockResolvedValue(mockBatchResults);
-
-			const mockDB = {
-				prepare: mockPrepare,
-				batch: mockBatch
-			};
-
-			await mergeAccounts(mockDB as any, 'source-user-id', 'target-user-id');
-
-			// Verify chat_messages are transferred
-			expect(mockPrepare).toHaveBeenCalledWith(
-				'UPDATE chat_messages SET user_id = ? WHERE user_id = ?'
-			);
-		});
-
-		it('ends the sessions of the retired account instead of moving them', async () => {
-			const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-
-			const mockBatchResults = { success: true };
-			const mockPrepare = vi.fn().mockReturnValue({
-				bind: vi.fn().mockReturnValue({
-					run: vi.fn().mockResolvedValue({}),
-					first: vi.fn().mockResolvedValue({ is_admin: 0 })
-				})
-			});
-			const mockBatch = vi.fn().mockResolvedValue(mockBatchResults);
-
-			const mockDB = {
-				prepare: mockPrepare,
-				batch: mockBatch
-			};
-
-			await mergeAccounts(mockDB as any, 'source-user-id', 'target-user-id');
-
-			expect(mockPrepare).toHaveBeenCalledWith('DELETE FROM sessions WHERE user_id = ?');
-			expect(mockPrepare).not.toHaveBeenCalledWith(expect.stringContaining('UPDATE sessions'));
-		});
-
-		it('should delete the source user after transferring data', async () => {
-			const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-
-			const mockPrepare = vi.fn().mockReturnValue({
-				bind: vi.fn().mockReturnValue({
-					run: vi.fn().mockResolvedValue({}),
-					first: vi.fn().mockResolvedValue({ is_admin: 0 })
-				})
-			});
-			const mockBatch = vi.fn().mockResolvedValue({ success: true });
-
-			const mockDB = {
-				prepare: mockPrepare,
-				batch: mockBatch
-			};
-
-			await mergeAccounts(mockDB as any, 'source-user-id', 'target-user-id');
-
-			// Verify source user is deleted
-			expect(mockPrepare).toHaveBeenCalledWith('DELETE FROM users WHERE id = ?');
-		});
-
-		it('should merge admin status (source is admin should make target admin)', async () => {
-			const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-
-			const mockPrepare = vi.fn().mockReturnValue({
-				bind: vi.fn().mockReturnValue({
-					run: vi.fn().mockResolvedValue({}),
-					first: vi.fn().mockResolvedValue({ is_admin: 1 })
-				})
-			});
-			const mockBatch = vi.fn().mockResolvedValue({ success: true });
-
-			const mockDB = {
-				prepare: mockPrepare,
-				batch: mockBatch
-			};
-
-			await mergeAccounts(mockDB as any, 'admin-source-id', 'target-user-id');
-
-			// Should check source user's admin status and update target if source was admin
-			expect(mockPrepare).toHaveBeenCalledWith('SELECT is_admin FROM users WHERE id = ?');
-		});
-
-		it('should use batch operations for atomic updates', async () => {
-			const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-
-			const mockBatch = vi.fn().mockResolvedValue({ success: true });
-			const mockPrepare = vi.fn().mockReturnValue({
-				bind: vi.fn().mockReturnValue({
-					run: vi.fn().mockResolvedValue({}),
-					first: vi.fn().mockResolvedValue({ is_admin: 0 })
-				})
-			});
-
-			const mockDB = {
-				prepare: mockPrepare,
-				batch: mockBatch
-			};
-
-			await mergeAccounts(mockDB as any, 'source-user-id', 'target-user-id');
-
-			// Verify batch is called for atomic operations
-			expect(mockBatch).toHaveBeenCalled();
-		});
-	});
-});
-
-describe('GitHub Callback - Account Merge on Link', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		vi.resetModules();
-	});
-
-	it('should merge accounts instead of showing error when GitHub is already linked to another user', async () => {
-		// This test verifies the behavior when:
-		// 1. User A is logged in
-		// 2. User A tries to link GitHub account X
-		// 3. GitHub account X is already linked to User B
-		// Expected: User B's data should be merged into User A, User B deleted
-
-		// The actual callback test would be complex due to OAuth flow
-		// This is a placeholder to document expected behavior
-		expect(true).toBe(true);
-	});
-});
-
-describe('Discord Callback - Account Merge on Link', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		vi.resetModules();
-	});
-
-	it('should merge accounts instead of showing error when Discord is already linked to another user', async () => {
-		// This test verifies the behavior when:
-		// 1. User A is logged in
-		// 2. User A tries to link Discord account X
-		// 3. Discord account X is already linked to User B
-		// Expected: User B's data should be merged into User A, User B deleted
-
-		// The actual callback test would be complex due to OAuth flow
-		// This is a placeholder to document expected behavior
-		expect(true).toBe(true);
-	});
-});
-
-describe('mergeAccounts - CMS ownership', () => {
-	function harness() {
-		const prepare = vi.fn().mockReturnValue({
-			bind: vi.fn().mockReturnValue({
-				run: vi.fn().mockResolvedValue({}),
-				first: vi.fn().mockResolvedValue({ is_admin: 0 })
-			})
-		});
-		return { db: { prepare, batch: vi.fn().mockResolvedValue({ success: true }) }, prepare };
-	}
-
-	it('reassigns authored and edited content before deleting the source user', async () => {
-		const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-		const { db, prepare } = harness();
-
-		await mergeAccounts(db as any, 'source-user-id', 'target-user-id');
-
-		const statements = prepare.mock.calls.map(([sql]) => sql);
-		expect(statements).toContain('UPDATE content_items SET author_id = ? WHERE author_id = ?');
-		expect(statements).toContain(
-			'UPDATE content_items SET last_edited_by = ? WHERE last_edited_by = ?'
+	beforeEach(async () => {
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		DB = createSqliteD1();
+		await addUser(DB, 'old');
+		await addUser(DB, 'new');
+		await run(
+			"INSERT INTO oauth_accounts (id, user_id, provider, provider_account_id) VALUES ('l', 'old', 'github', '1')"
 		);
-		expect(statements).toContain('UPDATE guide_revisions SET edited_by = ? WHERE edited_by = ?');
-		expect(statements).toContain(
-			'UPDATE section_contributors SET granted_by = ? WHERE granted_by = ?'
+		await run(
+			"INSERT INTO chat_messages (id, user_id, role, content) VALUES ('m', 'old', 'user', 'x')"
 		);
+		const types = await all('SELECT id FROM content_types ORDER BY slug LIMIT 2');
+		const [first, second] = types.map((row: any) => row.id);
+		await run(
+			"INSERT INTO content_items (id, content_type_id, slug, title, author_id, last_edited_by) VALUES ('i', ?, 'merge-test', 'T', 'old', 'old')",
+			first
+		);
+		await run(
+			"INSERT INTO guide_revisions (id, content_item_id, revision_number, edited_by) VALUES ('r', 'i', 1, 'old')"
+		);
+		const grant =
+			'INSERT INTO section_contributors (id, content_type_id, user_id, role, granted_by) VALUES (?, ?, ?, ?, ?)';
+		// Both hold the first section; only the retired account holds the second.
+		await run(grant, 'g1', first, 'old', 'owner', null);
+		await run(grant, 'g2', first, 'new', 'reviewer', 'old');
+		await run(grant, 'g3', second, 'old', 'editor', 'old');
 	});
 
-	it('transfers section permissions without breaking the per-section unique key', async () => {
-		const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-		const { db, prepare } = harness();
-
-		await mergeAccounts(db as any, 'source-user-id', 'target-user-id');
-
-		const statements = prepare.mock.calls.map(([sql]) => sql);
-		const dropsCollisions = statements.findIndex((sql: string) =>
-			/DELETE FROM section_contributors/.test(sql)
+	it('moves sign-in links, chat, authorship and history, then removes the account', async () => {
+		await mergeAccounts(DB, 'old', 'new');
+		expect(await count(DB, "SELECT COUNT(*) c FROM users WHERE id = 'old'")).toBe(0);
+		expect(await all('SELECT user_id FROM oauth_accounts')).toEqual([{ user_id: 'new' }]);
+		expect(await all('SELECT user_id FROM chat_messages')).toEqual([{ user_id: 'new' }]);
+		expect(await all("SELECT author_id, last_edited_by FROM content_items WHERE id = 'i'")).toEqual(
+			[{ author_id: 'new', last_edited_by: 'new' }]
 		);
-		const transfers = statements.findIndex((sql: string) =>
-			/UPDATE section_contributors SET user_id/.test(sql)
-		);
-		expect(dropsCollisions).toBeGreaterThanOrEqual(0);
-		expect(transfers).toBeGreaterThan(dropsCollisions);
+		expect(await all('SELECT edited_by FROM guide_revisions')).toEqual([{ edited_by: 'new' }]);
 	});
 
-	it('deletes the source user only after every transfer statement', async () => {
-		const { mergeAccounts } = await import('../../src/lib/services/account-merge');
-		const { db, prepare } = harness();
+	it('moves section grants, and keeps the survivor role where both held one', async () => {
+		await mergeAccounts(DB, 'old', 'new');
+		expect(
+			await all('SELECT id, user_id, role, granted_by FROM section_contributors ORDER BY id')
+		).toEqual([
+			{ id: 'g2', user_id: 'new', role: 'reviewer', granted_by: 'new' },
+			{ id: 'g3', user_id: 'new', role: 'editor', granted_by: 'new' }
+		]);
+	});
 
-		await mergeAccounts(db as any, 'source-user-id', 'target-user-id');
-
-		const statements = prepare.mock.calls.map(([sql]) => sql);
-		expect(statements.at(-1)).toBe('DELETE FROM users WHERE id = ?');
+	it('changes nothing when one statement of the merge fails', async () => {
+		await DB.exec(
+			"CREATE TRIGGER keep BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT, 'no'); END"
+		);
+		await expect(mergeAccounts(DB, 'old', 'new')).rejects.toThrow();
+		expect(await all('SELECT user_id FROM oauth_accounts')).toEqual([{ user_id: 'old' }]);
+		expect(await count(DB, 'SELECT COUNT(*) c FROM section_contributors')).toBe(3);
 	});
 });
