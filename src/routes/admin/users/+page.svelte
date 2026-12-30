@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
 	import type { PageData } from './$types';
 
@@ -6,6 +7,15 @@
 
 	let users = data.users || [];
 	let piiRevealed = data.piiRevealed || false;
+	let actionError = '';
+	// Only the answer to the newest search is shown.
+	let searchRequest = 0;
+	$: showLoaded(data);
+
+	function showLoaded(loaded: PageData) {
+		users = loaded.users || [];
+		piiRevealed = loaded.piiRevealed || false;
+	}
 	let searchQuery = '';
 	let searchResults: any[] = [];
 	let isSearching = false;
@@ -21,7 +31,9 @@
 			clearTimeout(searchTimeout);
 		}
 
+		const request = ++searchRequest;
 		if (searchQuery.length < 2) {
+			isSearching = false;
 			searchResults = [];
 			return;
 		}
@@ -34,12 +46,12 @@
 				);
 				if (response.ok) {
 					const data = await response.json();
-					searchResults = data.users || [];
+					if (request === searchRequest) searchResults = data.users || [];
 				}
 			} catch (error) {
 				console.error('Search failed:', error);
 			} finally {
-				isSearching = false;
+				if (request === searchRequest) isSearching = false;
 			}
 		}, 300);
 	}
@@ -80,7 +92,9 @@
 				})
 			});
 
-			if (response.ok) {
+			if (response.status === 401) {
+				errors.general = SIGNED_OUT;
+			} else if (response.ok) {
 				const result = await response.json();
 				// Reload users
 				const usersResponse = await fetch('/api/admin/users');
@@ -121,6 +135,10 @@
 					users = usersData.users || [];
 				}
 			} else {
+				if (response.status === 401) {
+					actionError = SIGNED_OUT;
+					return;
+				}
 				const errorData = await response.json();
 				alert(errorData.message || 'Failed to update user');
 			}
@@ -148,6 +166,10 @@
 					users = usersData.users || [];
 				}
 			} else {
+				if (response.status === 401) {
+					actionError = SIGNED_OUT;
+					return;
+				}
 				const errorData = await response.json();
 				alert(errorData.message || 'Failed to delete user');
 			}
@@ -196,6 +218,10 @@
 			</button>
 		{/if}
 	</header>
+
+	{#if actionError}
+		<p class="error-banner" role="alert"><SaveError message={actionError} /></p>
+	{/if}
 
 	<div class="search-section">
 		<div class="search-box">
@@ -298,6 +324,9 @@
 											</div>
 										{/if}
 										<span>{user.name || 'Pending'}</span>
+										{#if user.id === data.user.id}
+											<small class="own-account">This is your account: its role and removal are locked.</small>
+										{/if}
 									</div>
 								</td>
 								<td>
@@ -446,7 +475,7 @@
 				</div>
 
 				{#if errors.general}
-					<div class="error-banner">{errors.general}</div>
+					<div class="error-banner" role="alert"><SaveError message={errors.general} /></div>
 				{/if}
 			</div>
 
@@ -459,6 +488,11 @@
 {/if}
 
 <style>
+	.own-account {
+		display: block;
+		color: var(--color-text-secondary);
+	}
+
 	.users-page {
 		padding: var(--spacing-xl);
 		max-width: 1400px;

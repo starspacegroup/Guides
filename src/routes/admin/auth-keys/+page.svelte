@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
@@ -6,6 +7,11 @@
 	export let data: PageData;
 
 	let keys = data.keys || [];
+	$: showLoaded(data);
+
+	function showLoaded(loaded: PageData) {
+		keys = loaded.keys || [];
+	}
 	let showForm = false;
 	let editingKey: any = null;
 	let formData = {
@@ -116,7 +122,7 @@
 				}
 				closeForm();
 			} else {
-				errors.submit = 'Failed to save key';
+				errors.submit = response.status === 401 ? SIGNED_OUT : 'Failed to save key';
 			}
 		} catch (error) {
 			errors.submit = 'An error occurred while saving';
@@ -153,7 +159,10 @@
 				closeDeleteConfirm();
 			} else {
 				const body = await response.json().catch(() => null);
-				deleteError = body?.message || `Failed to delete the key (${response.status})`;
+				deleteError =
+					response.status === 401
+						? SIGNED_OUT
+						: body?.message || `Failed to delete the key (${response.status})`;
 			}
 		} catch (error) {
 			console.error('Failed to delete key:', error);
@@ -270,6 +279,9 @@
 							</button>
 						</div>
 					</div>
+					{#if key.isSetupKey}
+						<p class="locked-reason">Setup key: it cannot be edited or deleted here.</p>
+					{/if}
 					{#if key.clientId}
 						<div class="key-field">
 							<div class="label">Client ID</div>
@@ -390,7 +402,7 @@
 				</div>
 
 				{#if errors.submit}
-					<div class="error-message">{errors.submit}</div>
+					<div class="error-message" role="alert"><SaveError message={errors.submit} /></div>
 				{/if}
 			</div>
 			<div class="modal-footer">
@@ -412,7 +424,7 @@
 					Are you sure you want to delete this authentication key? This action cannot be undone.
 				</p>
 				{#if deleteError}
-					<p class="error-message" role="alert">{deleteError}</p>
+					<p class="error-message" role="alert"><SaveError message={deleteError} /></p>
 				{/if}
 			</div>
 			<div class="modal-footer">
@@ -424,6 +436,11 @@
 {/if}
 
 <style>
+	.locked-reason {
+		font-size: 0.875rem;
+		color: var(--color-text-secondary);
+	}
+
 	.auth-keys-page {
 		max-width: 1000px;
 	}

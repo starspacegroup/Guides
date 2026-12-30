@@ -5,9 +5,13 @@
   create/edit modals, and delete confirmation.
 -->
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
+	import { goto } from '$app/navigation';
 	import RichTextEditor from '$lib/components/RichTextEditor.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
+	import { holdWhile } from '$lib/updates/guards';
+	import { onDestroy } from 'svelte';
 	import type { PageData } from './$types';
 
 	export let data: PageData;
@@ -22,6 +26,48 @@
 	// Filters
 	let statusFilter = data.filters?.status || '';
 	let searchQuery = data.filters?.search || '';
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	// Only the answer to the newest list request is shown.
+	let listRequest = 0;
+
+	// The router loads new data for each page and filter.
+	$: showLoaded(data);
+
+	function showLoaded(loaded: PageData) {
+		listRequest += 1;
+		contentType = loaded.contentType;
+		items = loaded.items || [];
+		tags = loaded.tags || [];
+		totalItems = loaded.totalItems || 0;
+		totalPages = loaded.totalPages || 1;
+		currentPage = loaded.currentPage || 1;
+		// Do not overwrite what is still being typed.
+		if (searchTimer === undefined) {
+			statusFilter = loaded.filters?.status || '';
+			searchQuery = loaded.filters?.search || '';
+		}
+		leavePastEnd();
+	}
+
+	function pageHref(page: number): string {
+		const params = new URLSearchParams();
+		if (statusFilter) params.set('status', statusFilter);
+		if (searchQuery) params.set('search', searchQuery);
+		if (page > 1) params.set('page', String(page));
+		const query = params.toString();
+		return `/admin/cms/${contentType.slug}${query ? `?${query}` : ''}`;
+	}
+
+	function showPage(page: number) {
+		goto(pageHref(page), { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	/** A page number past the end shows the last page, not an empty list. */
+	function leavePastEnd() {
+		if (typeof window !== 'undefined' && items.length === 0 && currentPage > totalPages) {
+			showPage(totalPages);
+		}
+	}
 
 	// UI state
 	let showCreateModal = false;
@@ -49,12 +95,12 @@
 	// SEO section visibility
 	let showSeoFields = false;
 
-	function getSortedFields() {
+	function getSortedFields(contentType: any) {
 		if (!contentType?.fields) return [];
 		return [...contentType.fields].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
 	}
 
-	$: sortedFields = getSortedFields();
+	$: sortedFields = getSortedFields(contentType);
 
 	function toggleMultiselectValue(fieldName: string, value: string) {
 		const current: string[] = formFields[fieldName] || [];
@@ -127,8 +173,10 @@
 	}
 
 	async function refreshItems() {
+		const request = ++listRequest;
 		try {
 			const qp = new URLSearchParams();
+			if (currentPage > 1) qp.set('page', String(currentPage));
 			if (statusFilter) qp.set('status', statusFilter);
 			if (searchQuery) qp.set('search', searchQuery);
 			qp.set('sortBy', 'sort_order');
@@ -137,10 +185,12 @@
 			const res = await fetch(`/api/cms/${contentType.slug}${qs}`);
 			if (res.ok) {
 				const d = await res.json();
+				if (request !== listRequest) return;
 				items = d.items || [];
 				totalItems = d.totalItems || 0;
 				totalPages = d.totalPages || 1;
 				currentPage = d.page || 1;
+				leavePastEnd();
 			}
 		} catch (err) {
 			console.error('Failed to refresh items:', err);
@@ -187,6 +237,10 @@
 				body: JSON.stringify(body)
 			});
 
+			if (res.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!res.ok) {
 				const errData = await res.json();
 				errors.general = errData.message || 'Failed to create item';
@@ -234,6 +288,10 @@
 				body: JSON.stringify(body)
 			});
 
+			if (res.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!res.ok) {
 				const errData = await res.json();
 				errors.general = errData.message || 'Failed to update item';
@@ -264,6 +322,10 @@
 				method: 'DELETE'
 			});
 
+			if (res.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!res.ok) {
 				const errData = await res.json();
 				errors.general = errData.message || 'Failed to delete item';
@@ -279,9 +341,20 @@
 		}
 	}
 
-	function handleFilterChange() {
-		refreshItems();
+	function handleFilterChange(delay = 0) {
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => {
+			searchTimer = undefined;
+			showPage(1);
+		}, delay);
 	}
+
+	function handleStatusChange(event: Event) {
+		statusFilter = (event.currentTarget as HTMLSelectElement).value;
+		handleFilterChange();
+	}
+
+	onDestroy(() => clearTimeout(searchTimer));
 
 	function clearReorderState() {
 		draggedIndex = null;
@@ -362,18 +435,19 @@
 		items = nextItems.map((item, index) => ({ ...item, sortOrder: index }));
 
 		try {
-			const res = await fetch(`/api/cms/${contentType.slug}/reorder`, {
+			const res = await holdWhile(fetch(`/api/cms/${contentType.slug}/reorder`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ itemIds: nextItems.map((item) => item.id) })
-			});
+			}));
 
 			if (!res.ok) {
-				throw new Error('Failed to save order');
+				throw new Error(res.status === 401 ? SIGNED_OUT : 'Failed to update item order');
 			}
 		} catch (err) {
 			items = previousItems;
-			errors = { ...errors, general: 'Failed to update item order' };
+			const signedOut = err instanceof Error && err.message === SIGNED_OUT;
+			errors = { ...errors, general: signedOut ? SIGNED_OUT : 'Failed to update item order' };
 		} finally {
 			isSavingOrder = false;
 			clearReorderState();
@@ -578,7 +652,7 @@
 	{/if}
 
 	{#if errors.general && !showCreateModal && !showEditModal && !showDeleteConfirm}
-		<div class="error-banner page-error">{errors.general}</div>
+		<div class="error-banner page-error"><SaveError message={errors.general} /></div>
 	{/if}
 
 	<!-- Filters -->
@@ -589,9 +663,9 @@
 				class="search-input"
 				placeholder="Search {contentType.name.toLowerCase()}..."
 				bind:value={searchQuery}
-				on:input={handleFilterChange}
+				on:input={() => handleFilterChange(250)}
 			/>
-			<select class="status-filter" bind:value={statusFilter} on:change={handleFilterChange}>
+			<select class="status-filter" bind:value={statusFilter} on:change={handleStatusChange}>
 				<option value="">All statuses</option>
 				<option value="draft">Draft</option>
 				<option value="published">Published</option>
@@ -773,9 +847,7 @@
 			<div class="pagination">
 				{#each Array(totalPages) as _, i}
 					<a
-						href="/admin/cms/{contentType.slug}?page={i + 1}{statusFilter
-							? '&status=' + statusFilter
-							: ''}{searchQuery ? '&search=' + searchQuery : ''}"
+						href={(statusFilter, searchQuery, pageHref(i + 1))}
 						class="pagination-btn"
 						class:active={currentPage === i + 1}
 					>
@@ -802,7 +874,7 @@
 			</div>
 			<div class="modal-body">
 				{#if errors.general}
-					<div class="error-banner">{errors.general}</div>
+					<div class="error-banner"><SaveError message={errors.general} /></div>
 				{/if}
 
 				<!-- Title -->
@@ -1074,7 +1146,7 @@
 					be undone.
 				</p>
 				{#if errors.general}
-					<div class="error-banner" role="alert">{errors.general}</div>
+					<div class="error-banner" role="alert"><SaveError message={errors.general} /></div>
 				{/if}
 			</div>
 			<div class="modal-footer">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
 
@@ -26,6 +27,7 @@
 				body: JSON.stringify({ disabled: !setupInfo.resetRouteDisabled })
 			});
 
+			if (response.status === 401) throw new Error(SIGNED_OUT);
 			if (!response.ok) {
 				const data = await response.json();
 				throw new Error(data.message || 'Failed to update setting');
@@ -232,7 +234,7 @@
 					</button>
 				</div>
 				{#if resetError}
-					<p class="error-text">{resetError}</p>
+					<p class="error-text" role="alert"><SaveError message={resetError} /></p>
 				{/if}
 				{#if !setupInfo.resetRouteDisabled}
 					<div class="status status-warning">

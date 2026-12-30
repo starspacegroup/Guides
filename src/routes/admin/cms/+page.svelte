@@ -6,6 +6,7 @@
   System content types (from registry) can be edited but not deleted.
 -->
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
 	import SharingMeta from '$lib/components/SharingMeta.svelte';
 	import type { PageData } from './$types';
@@ -282,7 +283,10 @@
 
 			if (!response.ok) {
 				const err = await response.json().catch(() => null);
-				errorMessage = err?.message || `Failed to save content type (${response.status})`;
+				errorMessage =
+					response.status === 401
+						? SIGNED_OUT
+						: err?.message || `Failed to save content type (${response.status})`;
 				return;
 			}
 
@@ -313,7 +317,10 @@
 
 			if (!response.ok) {
 				const err = await response.json().catch(() => null);
-				errorMessage = err?.message || `Failed to delete content type (${response.status})`;
+				errorMessage =
+					response.status === 401
+						? SIGNED_OUT
+						: err?.message || `Failed to delete content type (${response.status})`;
 				return;
 			}
 
@@ -464,7 +471,7 @@
 			</div>
 
 			{#if errorMessage}
-				<div class="editor-error">{errorMessage}</div>
+				<div class="editor-error" role="alert"><SaveError message={errorMessage} /></div>
 			{/if}
 
 			<div class="modal-body">
@@ -657,6 +664,13 @@
 					{/if}
 				</section>
 			</div>
+
+			{#if !typeName.trim()}
+				<p class="form-hint">Enter a name to save.</p>
+			{/if}
+			{#if editingIsSystem}
+				<p class="form-hint">This is a system type, so its slug is fixed.</p>
+			{/if}
 
 			<div class="modal-footer">
 				{#if editingTypeId && !editingIsSystem}

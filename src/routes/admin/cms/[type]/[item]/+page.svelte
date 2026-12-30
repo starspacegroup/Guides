@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SaveError, { SIGNED_OUT } from '$lib/components/SaveError.svelte';
 	import { goto } from '$app/navigation';
 
 	import RichTextEditor from '$lib/components/RichTextEditor.svelte';
@@ -127,6 +128,10 @@
 				body: JSON.stringify(body)
 			});
 
+			if (response.status === 401) {
+				errors.general = SIGNED_OUT;
+				return;
+			}
 			if (!response.ok) {
 				const errorData = await response.json();
 				errors.general = errorData.message || `Failed to ${isCreateMode ? 'create' : 'update'} item`;
@@ -165,7 +170,7 @@
 	</header>
 
 	{#if errors.general}
-		<div class="error-banner">{errors.general}</div>
+		<div class="error-banner" role="alert"><SaveError message={errors.general} /></div>
 	{/if}
 
 	<section class="editor-app__meta-strip" aria-label="Publishing controls">
