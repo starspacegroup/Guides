@@ -66,6 +66,7 @@
 		bind:show={$showCommandPalette}
 		hasAIProviders={data.hasAIProviders}
 		guideCollections={data.guideCollections}
+		user={data.user}
 	/>
 </div>
 

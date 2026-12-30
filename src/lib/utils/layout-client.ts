@@ -1,3 +1,5 @@
+import { matchShortcut } from '$lib/stores/shortcuts';
+
 export function canUseDocument() {
   return typeof document !== 'undefined';
 }
@@ -10,14 +12,9 @@ export function markAppHydrated(doc: Document = document) {
   doc.documentElement.setAttribute('data-app-hydrated', 'true');
 }
 
-export function shouldToggleCommandPaletteShortcut(event: {
-  metaKey: boolean;
-  ctrlKey: boolean;
-  shiftKey: boolean;
-  key: string;
-}) {
-  const isModifierPressed = event.metaKey || event.ctrlKey;
-  const key = event.key.toLowerCase();
-
-  return isModifierPressed && (key === 'k' || (event.shiftKey && key === 'p'));
+export function shouldToggleCommandPaletteShortcut(
+  event: Parameters<typeof matchShortcut>[0]
+) {
+  const shortcut = matchShortcut(event);
+  return shortcut !== null && shortcut.id !== 'palette-escape';
 }
